@@ -142,6 +142,9 @@ const VIEW_PRESETS = {
   aerial: { offset: new THREE.Vector3(-1.4, 14.5, 11.8) }
 };
 
+// Consistent 3D isometric viewing angle when focusing any clicked milestone platform
+const FOCUS_CAMERA_OFFSET = new THREE.Vector3(-2.6, 2.35, 8.6);
+
 // Pre-allocated scratch math helpers (zero allocations inside RAF loop)
 const _camGoal = new THREE.Vector3();
 const _targetGoal = new THREE.Vector3();
@@ -541,7 +544,7 @@ function initJourney3D() {
   let userDragging = false;
   let needsCameraGlide = false;
   let activeView = 'overview';
-  let tourActive = false;
+  let tourActive = !prefersReducedMotion;
   let tourPhase = 0;
   let panProgress = 0.5;
   let zoomFactor = 1.0;
@@ -574,10 +577,6 @@ function initJourney3D() {
   controls.addEventListener('start', () => {
     userDragging = true;
     needsCameraGlide = false;
-    if (tourActive) {
-      tourActive = false;
-      syncViewButtons(activeView);
-    }
   });
   controls.addEventListener('end', () => {
     userDragging = false;
@@ -587,6 +586,10 @@ function initJourney3D() {
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -5.5, 5.5);
     panProgress = THREE.MathUtils.clamp((controls.target.x + 9.4) / 18.8, 0, 1);
     syncPanSlider();
+    if (tourActive) {
+      const normalized = THREE.MathUtils.clamp((panProgress - 0.5) / 0.45, -1, 1);
+      tourPhase = Math.asin(normalized) / 0.32;
+    }
   });
 
   /* ===== STUDIO LIGHTING ===== */
@@ -880,9 +883,10 @@ function initJourney3D() {
 
     staircaseGroup.add(unit);
 
-    // Ideal camera focus offset for inspecting this milestone
-    const focusCam = new THREE.Vector3(posX - 1.6, monoH + 3.2, posZ + 8.4);
-    const focusTarget = new THREE.Vector3(posX + 0.65, monoH * 0.72 + 0.35, posZ);
+    // Centered platform focus target & consistent 3D camera offset for click-to-focus
+    const focusY = monoH * 0.78 + 0.35;
+    const focusTarget = new THREE.Vector3(posX, focusY, posZ);
+    const focusCam = focusTarget.clone().add(FOCUS_CAMERA_OFFSET);
 
     monolithEntries.push({
       index: i,
@@ -906,7 +910,7 @@ function initJourney3D() {
       if (activeIndex >= 0 && monolithEntries[activeIndex]) {
         const focused = monolithEntries[activeIndex];
         controls.target.copy(focused.focusTarget);
-        _viewOffset.subVectors(focused.focusCam, focused.focusTarget).multiplyScalar(1 / zoomFactor);
+        _viewOffset.copy(FOCUS_CAMERA_OFFSET).multiplyScalar(responsiveViewScale / zoomFactor);
         camera.position.copy(controls.target).add(_viewOffset);
       } else {
         const preset = VIEW_PRESETS[activeView] || VIEW_PRESETS.overview;
@@ -1002,8 +1006,10 @@ function initJourney3D() {
     }
 
     if (prefersReducedMotion) {
-      camera.position.copy(monolithEntries[idx].focusCam);
-      controls.target.copy(monolithEntries[idx].focusTarget);
+      const focused = monolithEntries[idx];
+      controls.target.copy(focused.focusTarget);
+      _viewOffset.copy(FOCUS_CAMERA_OFFSET).multiplyScalar(responsiveViewScale / zoomFactor);
+      camera.position.copy(controls.target).add(_viewOffset);
       controls.update();
       needsCameraGlide = false;
     }
@@ -1065,6 +1071,11 @@ function initJourney3D() {
   if (drawerCloseBtn) {
     drawerCloseBtn.addEventListener('click', () => {
       closeMilestoneDrawer();
+      activeIndex = -1;
+      syncStepButtons(-1);
+      tourActive = !prefersReducedMotion;
+      syncViewButtons(activeView);
+      needsCameraGlide = !tourActive;
     });
   }
 
@@ -1200,13 +1211,11 @@ function initJourney3D() {
       applyZoom(1 / 1.16);
     } else if (e.key === 'Escape') {
       closeMilestoneDrawer();
-      tourActive = false;
-      if (activeIndex !== -1) {
-        activeIndex = -1;
-        syncStepButtons(-1);
-        syncViewButtons(activeView);
-        needsCameraGlide = true;
-      }
+      activeIndex = -1;
+      syncStepButtons(-1);
+      tourActive = !prefersReducedMotion;
+      syncViewButtons(activeView);
+      needsCameraGlide = !tourActive;
     }
   });
 
@@ -1356,17 +1365,20 @@ function initJourney3D() {
       } else if (activeIndex >= 0 && needsCameraGlide) {
         const focused = monolithEntries[activeIndex];
         _targetGoal.copy(focused.focusTarget);
-        _viewOffset.subVectors(focused.focusCam, focused.focusTarget).multiplyScalar(1 / zoomFactor);
+        _viewOffset.copy(FOCUS_CAMERA_OFFSET).multiplyScalar(responsiveViewScale / zoomFactor);
         _camGoal.copy(_targetGoal).add(_viewOffset);
 
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, _camGoal.x, 4.8, dt);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, _camGoal.y, 4.8, dt);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, _camGoal.z, 4.8, dt);
-        controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetGoal.x, 5.2, dt);
-        controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetGoal.y, 5.2, dt);
-        controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetGoal.z, 5.2, dt);
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, _camGoal.x, 5.2, dt);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, _camGoal.y, 5.2, dt);
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, _camGoal.z, 5.2, dt);
+        controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetGoal.x, 5.6, dt);
+        controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetGoal.y, 5.6, dt);
+        controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetGoal.z, 5.6, dt);
 
-        if (camera.position.distanceToSquared(_camGoal) < 0.002) {
+        if (
+          camera.position.distanceToSquared(_camGoal) < 0.002 &&
+          controls.target.distanceToSquared(_targetGoal) < 0.002
+        ) {
           needsCameraGlide = false;
         }
       } else if (activeIndex === -1 && needsCameraGlide) {
