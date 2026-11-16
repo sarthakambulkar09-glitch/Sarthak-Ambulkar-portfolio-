@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sarthak Ambulkar — Developer Portfolio</title>
+    <meta
+      name="description"
+      content="Personal developer portfolio of Sarthak Ambulkar, B.Tech Computer Engineering student exploring Web Development, AI/ML, Cybersecurity, Prompt Engineering, UI/UX Design, and Vibe Coding."
+    />
+    <meta property="og:title" content="Sarthak Ambulkar — Developer Portfolio" />
+    <meta
+      property="og:description"
+      content="Personal developer portfolio of Sarthak Ambulkar, B.Tech Computer Engineering student exploring Web Development, AI/ML, Cybersecurity, Prompt Engineering, UI/UX Design, and Vibe Coding."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#151515" />
+
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/journey3d.css" />
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <div class="scroll-progress" aria-hidden="true">
+      <span class="scroll-progress__bar" id="scrollProgressBar"></span>
+    </div>
+
+    <!-- Subtle Floating Code Doodles -->
+    <div class="ambient-doodles" aria-hidden="true">
+      <span class="ambient-symbol" style="top: 15%; left: 3%" data-parallax="0.08">&lt;/&gt;</span>
+      <span class="ambient-symbol ambient-symbol--red" style="top: 32%; right: 4%" data-parallax="0.12">{ }</span>
+      <span class="ambient-symbol" style="top: 56%; left: 2.5%" data-parallax="0.06">0101</span>
+      <span class="ambient-symbol ambient-symbol--red" style="top: 76%; right: 3.5%" data-parallax="0.1">fn()</span>
+    </div>
+
+    <!-- 3-ZONE TOP NAVIGATION BAR -->
+    <header class="site-header">
+      <div class="container nav-bar">
+        <a href="#home" class="brand-mark" aria-label="Sarthak Ambulkar home">
+          <span class="brand-stamp">SA</span>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-name">Sarthak Ambulkar</span>
+        </a>
+
+        <nav aria-label="Primary navigation">
+          <ul class="nav-links">
+            <li><a class="nav-link is-active" href="#home">Home</a></li>
+            <li><a class="nav-link" href="#about">About</a></li>
+            <li><a class="nav-link" href="#projects">Projects</a></li>
+            <li><a class="nav-link" href="#skills">Skills</a></li>
+            <li><a class="nav-link" href="#journey">Journey</a></li>
+            <li><a class="nav-link" href="#contact">Contact</a></li>
+          </ul>
+        </nav>
+
+        <div class="nav-actions">
+          <a href="#contact" class="btn btn-primary">Let's Connect <span aria-hidden="true">&rarr;</span></a>
+          <button
+            type="button"
+            class="burger"
+            id="burgerBtn"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="mobileDrawer"
+          >
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+      <nav aria-label="Mobile navigation">
+        <ul class="mobile-drawer__list">
+          <li><a class="mobile-drawer__link is-active" href="#home">Home</a></li>
+          <li><a class="mobile-drawer__link" href="#about">About</a></li>
+          <li><a class="mobile-drawer__link" href="#projects">Projects</a></li>
+          <li><a class="mobile-drawer__link" href="#skills">Skills</a></li>
+          <li><a class="mobile-drawer__link" href="#journey">Journey</a></li>
+          <li><a class="mobile-drawer__link" href="#contact">Contact</a></li>
+        </ul>
+        <a href="#contact" class="btn btn-primary mobile-drawer__cta" style="width: 100%">
+          Let's Connect <span aria-hidden="true">&rarr;</span>
+        </a>
+      </nav>
+    </div>
+
+    <main id="main-content">
+      <!-- SECTION 01: HERO -->
+      <section id="home" class="hero">
+        <svg class="hero-shard hero-shard--tr" viewBox="0 0 260 220" fill="none" aria-hidden="true">
+          <path d="M120 0L260 0L260 190L195 140L155 75Z" fill="#151515" />
+          <path d="M180 0L260 0L260 130L215 80Z" fill="#ED171F" />
+          <path d="M90 12L145 45L125 60Z" fill="#ED171F" />
+        </svg>
+
+        <svg class="hero-shard hero-shard--bl" viewBox="0 0 220 180" fill="none" aria-hidden="true">
+          <path d="M0 180L0 40L90 110L130 180Z" fill="#151515" />
+          <path d="M0 180L0 100L50 140L70 180Z" fill="#ED171F" />
+        </svg>
+
+        <div class="container">
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <div class="hero-kicker">
+                <span>Design</span>
+                <span aria-hidden="true">&bull;</span>
+                <span>Develop</span>
+                <span aria-hidden="true">&bull;</span>
+                <span>Innovate</span>
+              </div>
+
+              <h1 class="hero-title">
+                Building Ideas.<br />
+                Writing Code.<br />
+                <span class="hero-title__impact">
+                  Creating Impact.
+                  <svg class="brush-underline" viewBox="0 0 360 18" fill="none" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M4 12C95 5 245 4 356 11" stroke="#ED171F" stroke-width="5.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </h1>
+
+              <div class="hero-role" aria-live="polite">
+                <span id="typingRole">B.Tech Computer Engineering Student</span>
+                <span class="role-caret" aria-hidden="true"></span>
+              </div>
+
+              <p class="hero-intro">
+                I'm a Computer Engineering student exploring web development, AI/ML and cybersecurity — turning ideas
+                into useful digital experiences.
+              </p>
+
+              <ul class="hero-tech-list" aria-label="Core technologies">
+                <li class="tech-badge">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 3l1.5 16.5L12 21l6.5-1.5L20 3H4z" stroke="#E44D26" stroke-width="2" />
+                    <path d="M8 8h8l-.5 4H9l.3 3 2.7.8 2.7-.8.2-1.5" stroke="#E44D26" stroke-width="1.8" stroke-linecap="round" />
+                  </svg>
+                  HTML
+                </li>
+                <li class="tech-badge">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 3l1.5 16.5L12 21l6.5-1.5L20 3H4z" stroke="#264DE4" stroke-width="2" />
+                    <path d="M8 8h8l-.6 3.8H9.5l.2 2.8 2.3.7 2.3-.7.2-1.4" stroke="#264DE4" stroke-width="1.8" stroke-linecap="round" />
+                  </svg>
+                  CSS
+                </li>
+                <li class="tech-badge">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3" fill="#F7DF1E" stroke="#151515" stroke-width="1.5" />
+                    <path d="M10 10v6a2 2 0 0 1-2 2H7M14.5 16.5c.6.8 1.5 1.2 2.5 1.2 1.2 0 2-.6 2-1.5s-.8-1.3-2-1.6c-1.1-.3-1.8-.7-1.8-1.6 0-.9.8-1.5 1.8-1.5.9 0 1.6.3 2 .9" stroke="#151515" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                  JavaScript
+                </li>
+                <li class="tech-badge">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 3c-3 0-4 1.3-4 3.5V9h4v1H6.5C4.5 10 3 11.4 3 14c0 2.5 1.3 4 3.5 4H8v-2.2C8 14 9.5 12.5 11.5 12.5h3c1.4 0 2.5-1.1 2.5-2.5V6.5C17 4.3 15.2 3 12 3z" stroke="#3776AB" stroke-width="1.8" />
+                    <circle cx="10.2" cy="6.2" r="0.9" fill="#3776AB" />
+                    <path d="M12 21c3 0 4-1.3 4-3.5V15h-4v-1h5.5c2 0 3.5-1.4 3.5-4 0-2.5-1.3-4-3.5-4H16v2.2c0 1.8-1.5 3.3-3.5 3.3h-3c-1.4 0-2.5 1.1-2.5 2.5v3.5C7 19.7 8.8 21 12 21z" stroke="#E0A800" stroke-width="1.8" />
+                  </svg>
+                  Python
+                </li>
+                <li class="tech-badge">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M6 12h10v3a5 5 0 0 1-10 0v-3z" stroke="#ED171F" stroke-width="1.8" />
+                    <path d="M16 13h2a2 2 0 0 1 0 4h-2M5 20h12M9 8c0-1.5 1.5-2 1.5-3.5M13 8c0-1.5 1.5-2 1.5-3.5" stroke="#ED171F" stroke-width="1.8" stroke-linecap="round" />
+                  </svg>
+                  Java
+                </li>
+              </ul>
+
+              <div class="hero-actions">
+                <a href="#projects" class="btn btn-primary">Explore My Work <span aria-hidden="true">&rarr;</span></a>
+                <button type="button" class="btn btn-paper" id="openResumeBtn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  Download Resume
+                </button>
+              </div>
+            </div>
+
+            <div class="hero-visual">
+              <!-- Hand-drawn red sketch arrow doodle -->
+              <svg class="hero-sketch-arrow" viewBox="0 0 90 70" fill="none" aria-hidden="true">
+                <path d="M8 10 C32 6 58 20 68 52" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="6 5" />
+                <path d="M55 46 L70 55 L76 38" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+
+              <!-- Coding Lightbulb doodle badge -->
+              <div class="hero-lightbulb" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ED171F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18h6" />
+                  <path d="M10 22h4" />
+                  <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14" />
+                </svg>
+              </div>
+
+              <div class="hero-frame">
+                <img
+                  class="hero-frame__img"
+                  src="/assets/aistudio/portrait-original_96764310.jpg"
+                  alt="Sarthak Ambulkar seated at a laptop wearing a black hoodie with crimson code symbols, alongside Python, Java, and Web Development books and a coffee mug"
+                  width="1500"
+                  height="1049"
+                  referrerpolicy="no-referrer"
+                  fetchpriority="high"
+                  onerror="this.style.display='none';this.parentElement.classList.add('is-broken');"
+                />
+                <div class="hero-frame__fallback">
+                  <div>
+                    <p style="font-family: var(--font-display); font-size: 1.5rem">DREAM. DEVELOP. INNOVATE.</p>
+                    <p style="font-size: 0.9rem; color: var(--steel); margin-top: 6px">Sarthak Ambulkar — Developer Workspace</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hero-note-sticker" aria-hidden="true">Dream. Develop. Innovate.</div>
+            </div>
+          </div>
+
+          <a href="#about" class="scroll-cue" aria-label="Scroll down to About Me">
+            <span class="scroll-mouse" aria-hidden="true"><i></i></span>
+            <span>Scroll Down</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- KINETIC MARQUEE RIBBON -->
+      <div class="marquee-ribbon" aria-hidden="true">
+        <div class="marquee-track" id="marqueeTrack"></div>
+      </div>
+
+      <!-- SECTION 02: ABOUT ME -->
+      <section id="about" class="about-section">
+        <div class="container">
+          <div class="about-layout">
+            <!-- Polaroid Frame -->
+            <div class="polaroid-wrap reveal">
+              <div class="masking-tape masking-tape--left" aria-hidden="true"></div>
+              <div class="masking-tape masking-tape--right" aria-hidden="true"></div>
+              <div class="polaroid-card">
+                <div class="polaroid-photo">
+                  <img
+                    src="/assets/aistudio/portrait-original_96764310.jpg"
+                    alt="Portrait of Sarthak Ambulkar inside a taped Polaroid frame"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    onerror="this.style.display='none';"
+                  />
+                  <span class="polaroid-sticker" aria-hidden="true">&lt;/DEV&gt;</span>
+                </div>
+                <p class="polaroid-caption">Sarthak Ambulkar</p>
+              </div>
+              <div class="halftone-dots" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+
+            <!-- Bio & Metrics -->
+            <div class="about-copy reveal">
+              <h2 class="section-heading">About <span class="text-red">Me</span></h2>
+              <p class="about-quote">"Curious Mind. Creative Builder. Lifelong Learner."</p>
+              <p>
+                I'm <strong>Sarthak Ambulkar</strong>, a B.Tech Computer Engineering student passionate about technology,
+                problem-solving and building innovative digital experiences.
+              </p>
+              <p>
+                I enjoy exploring new technologies, experimenting with AI tools, learning programming and transforming
+                creative ideas into real projects.
+              </p>
+              <span class="about-handwriting">Learn &bull; Build &bull; Explore</span>
+
+              <div class="about-metrics" aria-label="Developer overview metrics">
+                <div class="metric-card">
+                  <span class="metric-card__value" data-count="4">4</span>
+                  <span class="metric-card__label">Languages</span>
+                </div>
+                <div class="metric-card">
+                  <span class="metric-card__value" data-count="3">3</span>
+                  <span class="metric-card__label">Projects</span>
+                </div>
+                <div class="metric-card">
+                  <span class="metric-card__value" data-count="6">6</span>
+                  <span class="metric-card__label">Focus Areas</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Ruled Notebook Quick Highlights -->
+            <aside class="ruled-note reveal" aria-label="Quick journey highlights">
+              <h3 class="ruled-note__title">My Journey So Far</h3>
+              <ul class="ruled-note__list">
+                <li>Exploring Web Development</li>
+                <li>Building Programming Fundamentals</li>
+                <li>Learning Data Structures &amp; Algorithms</li>
+                <li>Discovering AI/ML &amp; Prompt Engineering</li>
+                <li>Exploring Cybersecurity</li>
+                <li>Creating Personal Projects</li>
+              </ul>
+            </aside>
+          </div>
+
+          <!-- 3 Highlight Cards -->
+          <div class="pillars-grid">
+            <article class="pillar-card reveal">
+              <span class="pillar-card__index">01</span>
+              <h3>Explorer</h3>
+              <p>Always curious — diving into web technologies, AI/ML workflows, and security fundamentals.</p>
+            </article>
+            <article class="pillar-card reveal">
+              <span class="pillar-card__index">02</span>
+              <h3>Builder</h3>
+              <p>Turning ideas into projects — crafting clean, interactive, and useful software.</p>
+            </article>
+            <article class="pillar-card reveal">
+              <span class="pillar-card__index">03</span>
+              <h3>Innovator</h3>
+              <p>Learning and experimenting with technology — blending UI/UX design with vibe coding.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Torn-Paper Transition -->
+      <div class="paper-tear" aria-hidden="true">
+        <svg viewBox="0 0 1440 36" preserveAspectRatio="none">
+          <path
+            d="M0 36 L0 18 L90 26 L180 10 L270 24 L360 12 L450 28 L540 14 L630 26 L720 8 L810 24 L900 14 L990 28 L1080 12 L1170 25 L1260 10 L1350 22 L1440 14 L1440 36 Z"
+            fill="rgba(227,227,227,0.42)"
+          />
+        </svg>
+      </div>
+
+      <!-- SECTION 03: FEATURED PROJECTS -->
+      <section id="projects" class="projects-section">
+        <div class="container">
+          <header class="section-head--center reveal">
+            <h2 class="section-heading">Featured <span class="text-red">Projects</span></h2>
+            <p class="section-subtitle">A collection of ideas, experiments and things I've built.</p>
+          </header>
+
+          <div class="projects-grid">
+            <!-- Project 01 -->
+            <article class="project-card reveal">
+              <div class="project-card__thumb">
+                <img
+                  src="/assets/project-family-tree.svg"
+                  alt="Diagram illustration of the Family Tree Showcase generation map interface"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+              <div class="project-card__body">
+                <span class="project-card__kicker">Project 01</span>
+                <h3 class="project-card__title">Family Tree Showcase</h3>
+                <p class="project-card__desc">
+                  A digital family tree website designed to organize family branches, preserve family history and connect
+                  generations.
+                </p>
+                <div class="project-card__stack" aria-label="Technologies used">
+                  <span>HTML</span><span aria-hidden="true">&middot;</span>
+                  <span>CSS</span><span aria-hidden="true">&middot;</span>
+                  <span>JavaScript</span>
+                </div>
+                <div class="project-card__actions">
+                  <button type="button" class="btn btn-primary" data-project="family-tree">
+                    Live Demo <span aria-hidden="true">&rarr;</span>
+                  </button>
+                  <a
+                    class="btn btn-ghost-dark"
+                    href="https://github.com/sarthakambulkar09-glitch"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Family Tree Showcase on GitHub"
+                  >
+                    GitHub
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Project 02 -->
+            <article class="project-card reveal">
+              <div class="project-card__thumb">
+                <img
+                  src="/assets/project-ai-buddy.svg"
+                  alt="Illustration of the AI Study Buddy learning companion with study cards and an open book"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+              <div class="project-card__body">
+                <span class="project-card__kicker">Project 02</span>
+                <h3 class="project-card__title">AI Study Buddy</h3>
+                <p class="project-card__desc">
+                  An AI-powered learning companion concept designed to support students through intelligent learning
+                  assistance.
+                </p>
+                <div class="project-card__stack" aria-label="Technologies used">
+                  <span>Python</span><span aria-hidden="true">&middot;</span>
+                  <span>Machine Learning</span><span aria-hidden="true">&middot;</span>
+                  <span>AI</span>
+                </div>
+                <div class="project-card__actions">
+                  <button type="button" class="btn btn-primary" data-project="ai-buddy">
+                    Live Demo <span aria-hidden="true">&rarr;</span>
+                  </button>
+                  <a
+                    class="btn btn-ghost-dark"
+                    href="https://github.com/sarthakambulkar09-glitch"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="AI Study Buddy on GitHub"
+                  >
+                    GitHub
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Project 03 -->
+            <article class="project-card reveal">
+              <div class="project-card__thumb">
+                <img
+                  src="/assets/project-portfolio.svg"
+                  alt="Illustration of the Personal Developer Portfolio layout inside a desktop monitor with a sticky note"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+              <div class="project-card__body">
+                <span class="project-card__kicker">Project 03</span>
+                <h3 class="project-card__title">Personal Developer Portfolio</h3>
+                <p class="project-card__desc">
+                  A creative portfolio website showcasing my technical skills, projects, interests and developer journey.
+                </p>
+                <div class="project-card__stack" aria-label="Technologies used">
+                  <span>HTML</span><span aria-hidden="true">&middot;</span>
+                  <span>CSS</span><span aria-hidden="true">&middot;</span>
+                  <span>JavaScript</span>
+                </div>
+                <div class="project-card__actions">
+                  <button type="button" class="btn btn-primary" data-project="portfolio">
+                    Live Demo <span aria-hidden="true">&rarr;</span>
+                  </button>
+                  <a
+                    class="btn btn-ghost-dark"
+                    href="https://github.com/sarthakambulkar09-glitch"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Personal Developer Portfolio on GitHub"
+                  >
+                    GitHub
+                  </a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 04: MY SKILLS -->
+      <section id="skills" class="skills-section">
+        <div class="container">
+          <header class="section-head--center reveal">
+            <h2 class="section-heading">Tools in my <span class="text-red">Toolbox.</span></h2>
+            <p class="section-subtitle">
+              Programming languages, web technologies, core computer science foundations, and emerging specializations.
+            </p>
+          </header>
+
+          <div class="skills-filter-bar reveal" role="group" aria-label="Filter skills by experience stage">
+            <button type="button" class="filter-tab is-active" data-filter="all">All Technologies</button>
+            <button type="button" class="filter-tab" data-filter="core">Current Core Skills</button>
+            <button type="button" class="filter-tab" data-filter="learning">Exploring &amp; Learning</button>
+          </div>
+
+          <div class="skills-grid">
+            <!-- Category 1: Programming -->
+            <article class="skill-category reveal">
+              <div class="skill-category__header">
+                <div class="skill-icon-ring" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 18 22 12 16 6" />
+                    <polyline points="8 6 2 12 8 18" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="skill-category__title">Programming</h3>
+                  <p class="skill-category__sub">Compiled &amp; general-purpose languages</p>
+                </div>
+              </div>
+              <div class="skill-items">
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15 9.5a4 4 0 1 0 0 5" /></svg>
+                    C
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 12h8M12 8v8" /></svg>
+                    C++
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v18M5 8h14M5 16h14" /></svg>
+                    Python
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 12h10v3a5 5 0 0 1-10 0v-3zM16 13h2a2 2 0 0 1 0 4h-2" /></svg>
+                    Java
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Category 2: Web Development -->
+            <article class="skill-category reveal">
+              <div class="skill-category__header">
+                <div class="skill-icon-ring" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="2" y1="12" x2="22" y2="12" />
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="skill-category__title">Web Development</h3>
+                  <p class="skill-category__sub">Semantic markup, styling &amp; interactivity</p>
+                </div>
+              </div>
+              <div class="skill-items">
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 3l1.5 16L12 21l6.5-2L20 3H4z" /></svg>
+                    HTML
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M8 9h8M8 14h5" /></svg>
+                    CSS
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+                    JavaScript
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="2" y="4" width="14" height="12" rx="2" /><rect x="14" y="8" width="8" height="12" rx="2" /></svg>
+                    Responsive Design
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Category 3: Core Computer Science -->
+            <article class="skill-category reveal">
+              <div class="skill-category__header">
+                <div class="skill-icon-ring" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8L7 17M17 7l2.8-2.8" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="skill-category__title">Core Computer Science</h3>
+                  <p class="skill-category__sub">B.Tech engineering foundations</p>
+                </div>
+              </div>
+              <div class="skill-items">
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="5" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M12 7.5V12M12 12L6 15.5M12 12L18 15.5" /></svg>
+                    Data Structures &amp; Algorithms
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /></svg>
+                    Operating Systems
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="learning">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="5" cy="12" r="2.5" /><circle cx="19" cy="6" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M7.5 11l9-4M7.5 13l9 4" /></svg>
+                    Computer Networks
+                  </span>
+                  <span class="skill-level skill-level--learning">Learning</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Category 4: Interests & Specializations -->
+            <article class="skill-category reveal">
+              <div class="skill-category__header">
+                <div class="skill-icon-ring" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="skill-category__title">Interests &amp; Specializations</h3>
+                  <p class="skill-category__sub">AI workflows, security &amp; product craft</p>
+                </div>
+              </div>
+              <div class="skill-items">
+                <div class="skill-item" data-level="learning">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+                    AI / ML
+                  </span>
+                  <span class="skill-level skill-level--learning">Learning</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
+                    Prompt Engineering
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9L9.5 8 12 3z" /></svg>
+                    Vibe Coding
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+                <div class="skill-item" data-level="learning">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" /></svg>
+                    Cybersecurity
+                  </span>
+                  <span class="skill-level skill-level--learning">Learning</span>
+                </div>
+                <div class="skill-item" data-level="learning">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                    Ethical Hacking Fundamentals
+                  </span>
+                  <span class="skill-level skill-level--learning">Learning</span>
+                </div>
+                <div class="skill-item" data-level="core">
+                  <span class="skill-item__left">
+                    <svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5-9 9" /></svg>
+                    UI/UX Design
+                  </span>
+                  <span class="skill-level skill-level--core">Core</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="skills-legend" aria-label="Skill status legend">
+            <span class="skills-legend__item">
+              <span class="legend-swatch legend-swatch--core" aria-hidden="true"></span>
+              Core — Active Working Skill
+            </span>
+            <span class="skills-legend__item">
+              <span class="legend-swatch legend-swatch--learning" aria-hidden="true"></span>
+              Learning — Actively Exploring
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Torn-Paper Transition into Dark Scenic Journey -->
+      <div class="paper-tear" aria-hidden="true">
+        <svg viewBox="0 0 1440 36" preserveAspectRatio="none">
+          <path
+            d="M0 36 L0 20 L110 8 L220 26 L340 12 L460 28 L580 10 L700 24 L820 8 L940 26 L1060 12 L1180 28 L1300 14 L1440 24 L1440 36 Z"
+            fill="#151515"
+          />
+        </svg>
+      </div>
+
+      <!-- SECTION 05: 3D INTERACTIVE DEVELOPER JOURNEY -->
+      <section id="journey" class="journey-section" aria-label="Interactive 3D Developer Journey">
+        <div class="journey3d-stage" id="journey3dStage" tabindex="0">
+          <!-- WebGL Reflective Staircase Canvas -->
+          <div class="journey3d-canvas-wrap" id="journey3dCanvasWrap" aria-hidden="true"></div>
+
+          <!-- Top-Left Editorial Header -->
+          <div class="container journey3d-overlay-top">
+            <div class="journey3d-title-block">
+              <div class="journey3d-eyebrow">
+                <span>Interactive 3D Path</span>
+                <span class="journey3d-eyebrow-sep" aria-hidden="true">&bull;</span>
+                <span>07 Milestones</span>
+              </div>
+              <h2 class="journey3d-heading">My <span class="text-red">Journey</span> So Far.</h2>
+              <p class="journey3d-motto">LEARN &bull; BUILD &bull; EXPLORE</p>
+              <p class="journey3d-hint">
+                Drag to orbit, slide or swipe sideways to side-scroll, pinch or use +/- to zoom, or click any 3D platform.
+              </p>
+            </div>
+          </div>
+
+          <!-- Dynamic Hover Floating Tag -->
+          <div class="journey3d-hover-tag" id="journey3dHoverTag" aria-hidden="true"></div>
+
+          <!-- Slide-Over Milestone Content Drawer -->
+          <aside
+            class="journey3d-drawer"
+            id="journey3dDrawer"
+            aria-label="Selected journey milestone details"
+            aria-hidden="true"
+          >
+            <header class="journey3d-drawer__head">
+              <div>
+                <span class="journey3d-drawer__index" id="journeyDrawerIndex">Milestone 01 / 07</span>
+                <h3 class="journey3d-drawer__title" id="journeyDrawerTitle">About Me</h3>
+                <p class="journey3d-drawer__subtitle" id="journeyDrawerSubtitle">B.Tech Computer Engineering</p>
+              </div>
+              <button
+                type="button"
+                class="journey3d-drawer__close"
+                id="journey3dDrawerClose"
+                aria-label="Close milestone details"
+              >
+                &times;
+              </button>
+            </header>
+
+            <div class="journey3d-drawer__body">
+              <p class="journey3d-drawer__summary" id="journeyDrawerSummary"></p>
+              <ul class="journey3d-drawer__highlights" id="journeyDrawerHighlights"></ul>
+              <div class="journey3d-drawer__meta" id="journeyDrawerMeta"></div>
+            </div>
+
+            <footer class="journey3d-drawer__foot">
+              <a href="#about" class="btn btn-primary" id="journeyDrawerJump">Go to Section &rarr;</a>
+              <button type="button" class="btn btn-secondary-dark" id="journeyDrawerNext">Next Step &rarr;</button>
+            </footer>
+          </aside>
+
+          <!-- Collapsible Bottom HUD Dock -->
+          <div class="journey3d-hud" id="journey3dHud">
+            <div class="journey3d-dock" role="toolbar" aria-label="3D Journey navigation, zoom, and dynamic views">
+              <div class="journey3d-dock-top">
+                <div class="journey3d-dock-body">
+                  <div class="journey3d-steps" role="group" aria-label="Select journey milestone">
+                    <button type="button" class="journey3d-step-btn" data-milestone="0" aria-pressed="false">
+                      <span class="journey3d-step-num">01</span>
+                      <span class="journey3d-step-label">About Me</span>
+                    </button>
+                    <button type="button" class="journey3d-step-btn" data-milestone="1" aria-pressed="false">
+                      <span class="journey3d-step-num">02</span>
+                      <span class="journey3d-step-label">Skills</span>
+                    </button>
+                    <button type="button" class="journey3d-step-btn" data-milestone="2" aria-pressed="false">
+                      <span class="journey3d-step-num">03</span>
+                      <span class="journey3d-step-label">Projects</span>
+                    </button>
+                    <button type="button" class="journey3d-step-btn" data-milestone="3" aria-pressed="false">
+                      <span class="journey3d-step-num">04</span>
+                      <span class="journey3d-step-label">Experience</span>
+                    </button>
+                    <button type="button" class="journey3d-step-btn" data-milestone="4" aria-pressed="false">
+                      <span class="journey3d-step-num">05</span>
+                      <span class="journey3d-step-label">Achievements</span>
+                    </button>
+                    <button type="button" class="journey3d-step-btn" data-milestone="5" aria-pressed="false">
+                      <span class="journey3d-step-num">06</span>
+                      <span class="journey3d-step-label">Certificates</span>
+                    </button>
+                    <button type="button" class="journey3d-step-btn" data-milestone="6" aria-pressed="false">
+                      <span class="journey3d-step-num">07</span>
+                      <span class="journey3d-step-label">Contact</span>
+                    </button>
+                  </div>
+
+                  <div class="journey3d-dock-controls">
+                    <button type="button" class="journey3d-ctrl-btn" id="journey3dPrev" aria-label="Previous milestone">
+                      &larr;
+                    </button>
+                    <button type="button" class="journey3d-ctrl-btn" id="journey3dNext" aria-label="Next milestone">
+                      &rarr;
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="journey3d-ctrl-btn journey3d-ctrl-btn--toggle"
+                  id="journey3dDockToggle"
+                  aria-expanded="true"
+                >
+                  Hide
+                </button>
+              </div>
+
+              <div class="journey3d-dock-bar2">
+                <label class="journey3d-scroll-control" for="journey3dPanSlider">
+                  <span class="journey3d-bar-label">Side Scroll</span>
+                  <input
+                    type="range"
+                    class="journey3d-range"
+                    id="journey3dPanSlider"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value="50"
+                    aria-label="Side scroll along staircase milestones"
+                  />
+                </label>
+
+                <div class="journey3d-zoom-group" role="group" aria-label="Zoom controls">
+                  <button type="button" class="journey3d-ctrl-btn" id="journey3dZoomOut" aria-label="Zoom out">
+                    &minus;
+                  </button>
+                  <span class="journey3d-zoom-readout" id="journey3dZoomValue">100%</span>
+                  <button type="button" class="journey3d-ctrl-btn" id="journey3dZoomIn" aria-label="Zoom in">
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="journey3d-ctrl-btn"
+                    id="journey3dWheelZoomToggle"
+                    aria-pressed="false"
+                    title="Enable mouse wheel zoom directly over canvas"
+                  >
+                    Wheel Zoom
+                  </button>
+                </div>
+
+                <div class="journey3d-views-group" role="group" aria-label="3D dynamic camera views">
+                  <button type="button" class="journey3d-view-btn is-active" data-view="overview">Overview</button>
+                  <button type="button" class="journey3d-view-btn" data-view="side">Side View</button>
+                  <button type="button" class="journey3d-view-btn" data-view="low">Low Angle</button>
+                  <button type="button" class="journey3d-view-btn" data-view="aerial">Aerial</button>
+                  <button type="button" class="journey3d-view-btn" data-view="tour" id="journey3dTourBtn" aria-pressed="false">
+                    3D Tour
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accessible 2D Fallback Grid (automatically active only if WebGL is unavailable) -->
+          <div class="journey3d-fallback">
+            <div class="container">
+              <div class="journey3d-fallback-grid" role="list" aria-label="Developer journey milestones">
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">01</span>
+                  <span class="journey3d-fallback-title">About Me</span>
+                  <span class="journey3d-fallback-desc">B.Tech Computer Engineering student — Curious Mind. Creative Builder.</span>
+                </button>
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">02</span>
+                  <span class="journey3d-fallback-title">Technical Skills</span>
+                  <span class="journey3d-fallback-desc">C, C++, Python, Java, HTML, CSS, JavaScript, DSA, OS, AI/ML &amp; Cybersecurity.</span>
+                </button>
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">03</span>
+                  <span class="journey3d-fallback-title">Projects</span>
+                  <span class="journey3d-fallback-desc">Family Tree Showcase, AI Study Buddy, and Personal Developer Portfolio.</span>
+                </button>
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">04</span>
+                  <span class="journey3d-fallback-title">Experience</span>
+                  <span class="journey3d-fallback-desc">Project-driven web engineering, AI study workflows, and UI/UX practice.</span>
+                </button>
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">05</span>
+                  <span class="journey3d-fallback-title">Achievements</span>
+                  <span class="journey3d-fallback-desc">4 programming languages, 3 shipped builds, and 6 active focus areas.</span>
+                </button>
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">06</span>
+                  <span class="journey3d-fallback-title">Certificates</span>
+                  <span class="journey3d-fallback-desc">B.Tech CSE coursework, AI/ML &amp; Prompt Engineering, and Ethical Hacking Fundamentals.</span>
+                </button>
+                <button type="button" class="journey3d-fallback-card" role="listitem">
+                  <span class="journey3d-fallback-num">07</span>
+                  <span class="journey3d-fallback-title">Contact</span>
+                  <span class="journey3d-fallback-desc">sarthakambulkar09@gmail.com — GitHub, LinkedIn &amp; direct collaboration.</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Torn-Paper Transition back to Arctic White -->
+      <div class="paper-tear" aria-hidden="true">
+        <svg viewBox="0 0 1440 36" preserveAspectRatio="none" style="background: #151515">
+          <path
+            d="M0 36 L0 16 L120 28 L240 10 L360 22 L480 8 L600 26 L720 12 L840 28 L960 10 L1080 24 L1200 12 L1320 26 L1440 14 L1440 36 Z"
+            fill="#F5F5F5"
+          />
+        </svg>
+      </div>
+
+      <!-- SECTION 06: CONTACT -->
+      <section id="contact" class="contact-section">
+        <div class="container">
+          <div class="contact-grid">
+            <div class="contact-lead reveal">
+              <h2>Let's build<br />something<br /><span>useful.</span></h2>
+              <p>
+                Have an interesting idea, project or opportunity? Let's connect and create something meaningful together.
+              </p>
+              <button type="button" class="direct-email-btn" id="copyEmailBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ED171F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                sarthakambulkar09@gmail.com
+              </button>
+            </div>
+
+            <div class="social-hub reveal">
+              <h3>Connect With Me</h3>
+              <div class="social-grid">
+                <a
+                  class="social-item"
+                  href="https://github.com/sarthakambulkar09-glitch"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span class="social-icon" aria-hidden="true">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+                    </svg>
+                  </span>
+                  GitHub
+                </a>
+
+                <a
+                  class="social-item"
+                  href="https://www.linkedin.com/in/sarthak-ambulkar-935384432"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span class="social-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                    </svg>
+                  </span>
+                  LinkedIn
+                </a>
+
+                <a class="social-item" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">
+                  <span class="social-icon" aria-hidden="true">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                    </svg>
+                  </span>
+                  YouTube
+                </a>
+
+                <a class="social-item" href="mailto:sarthakambulkar09@gmail.com">
+                  <span class="social-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                  </span>
+                  Email
+                </a>
+              </div>
+            </div>
+
+            <div class="contact-form-card reveal">
+              <form id="contactForm" novalidate>
+                <div class="form-group">
+                  <label for="contactName">Name</label>
+                  <input
+                    class="form-control"
+                    id="contactName"
+                    type="text"
+                    placeholder="Enter your full name"
+                    autocomplete="name"
+                    required
+                  />
+                  <span class="field-error" id="errName">Please enter your name (at least 2 characters).</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="contactEmail">Email</label>
+                  <input
+                    class="form-control"
+                    id="contactEmail"
+                    type="email"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                    required
+                  />
+                  <span class="field-error" id="errEmail">Please enter a valid email address.</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="contactSubject">Subject</label>
+                  <input
+                    class="form-control"
+                    id="contactSubject"
+                    type="text"
+                    placeholder="Collaboration, project idea, or opportunity"
+                    required
+                  />
+                  <span class="field-error" id="errSubject">Please enter a subject (at least 2 characters).</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="contactMessage">Message</label>
+                  <textarea
+                    class="form-control"
+                    id="contactMessage"
+                    placeholder="Write your message here..."
+                    required
+                  ></textarea>
+                  <span class="field-error" id="errMessage">Please enter a message (at least 10 characters).</span>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%">
+                  Send Message <span aria-hidden="true">&rarr;</span>
+                </button>
+                <div class="form-feedback" id="formFeedback" role="status" aria-live="polite"></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>&copy; <span id="currentYear">2026</span> Sarthak Ambulkar. All rights reserved.</p>
+        <p class="footer-tagline">CODE <span>&bull;</span> CREATE <span>&bull;</span> MAKE AN IMPACT.</p>
+        <div class="footer-socials">
+          <a
+            href="https://github.com/sarthakambulkar09-glitch"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+            </svg>
+          </a>
+          <a
+            href="https://www.linkedin.com/in/sarthak-ambulkar-935384432"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="LinkedIn"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+            </svg>
+          </a>
+          <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+            </svg>
+          </a>
+          <a href="mailto:sarthakambulkar09@gmail.com" aria-label="Email">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <button type="button" class="to-top" id="toTopBtn" aria-label="Back to top">&uarr;</button>
+
+    <div class="modal" id="portfolioModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+      <div class="modal-dialog">
+        <header class="modal-header">
+          <h3 id="modalTitle">Overview</h3>
+          <button type="button" class="modal-close" id="modalClose" aria-label="Close modal">&times;</button>
+        </header>
+        <div class="modal-body" id="modalBody"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/script.js"></script>
+    <script type="module" src="/journey3d.js"></script>
+  </body>
+</html>

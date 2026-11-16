@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="ftBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1E252D"/>
+      <stop offset="1" stop-color="#151515"/>
+    </linearGradient>
+    <radialGradient id="ftGlow" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#ED171F" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#151515" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="ftGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" stroke="#B8C4D1" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="url(#ftBg)"/>
+  <rect width="640" height="400" fill="url(#ftGrid)"/>
+  <rect width="640" height="400" fill="url(#ftGlow)"/>
+
+  <!-- Decorative editorial frame -->
+  <rect x="24" y="24" width="592" height="352" rx="14" stroke="#B8C4D1" stroke-opacity="0.2" stroke-width="1.5" stroke-dasharray="6 6"/>
+
+  <!-- Tree Connectors -->
+  <path d="M320 315 V220" stroke="#B8C4D1" stroke-width="4" stroke-linecap="round"/>
+  <path d="M320 250 C250 250 205 215 185 182" stroke="#B8C4D1" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M320 250 C390 250 435 215 455 182" stroke="#B8C4D1" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M185 182 C155 150 130 130 115 105" stroke="#858585" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M185 182 C210 150 232 130 245 105" stroke="#858585" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M455 182 C430 150 408 130 395 105" stroke="#858585" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M455 182 C485 150 510 130 525 105" stroke="#858585" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M320 220 V110" stroke="#ED171F" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 5"/>
+
+  <!-- Root Node -->
+  <g transform="translate(245, 295)">
+    <rect width="150" height="48" rx="10" fill="#ED171F"/>
+    <rect x="3" y="3" width="144" height="42" rx="8" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.2"/>
+    <text x="75" y="23" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="12">ROOT ANCESTORS</text>
+    <text x="75" y="38" text-anchor="middle" fill="#F5F5F5" font-family="Plus Jakarta Sans, sans-serif" font-weight="500" font-size="10">Gen 01 · Origin</text>
+  </g>
+
+  <!-- Generation 2 Nodes -->
+  <g transform="translate(115, 160)">
+    <rect width="140" height="44" rx="10" fill="#292929" stroke="#B8C4D1" stroke-width="2"/>
+    <circle cx="24" cy="22" r="11" fill="#ED171F"/>
+    <circle cx="24" cy="19" r="4" fill="#FFFFFF"/>
+    <path d="M17 28 C19 24 29 24 31 28" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+    <rect x="44" y="13" width="76" height="7" rx="3.5" fill="#F5F5F5"/>
+    <rect x="44" y="25" width="52" height="5" rx="2.5" fill="#858585"/>
+  </g>
+
+  <g transform="translate(385, 160)">
+    <rect width="140" height="44" rx="10" fill="#292929" stroke="#B8C4D1" stroke-width="2"/>
+    <circle cx="24" cy="22" r="11" fill="#ED171F"/>
+    <circle cx="24" cy="19" r="4" fill="#FFFFFF"/>
+    <path d="M17 28 C19 24 29 24 31 28" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+    <rect x="44" y="13" width="76" height="7" rx="3.5" fill="#F5F5F5"/>
+    <rect x="44" y="25" width="56" height="5" rx="2.5" fill="#858585"/>
+  </g>
+
+  <!-- Center Gen 3 Node -->
+  <g transform="translate(262, 72)">
+    <rect width="116" height="42" rx="10" fill="#F5F5F5" stroke="#ED171F" stroke-width="2.5"/>
+    <circle cx="22" cy="21" r="10" fill="#151515"/>
+    <rect x="39" y="13" width="60" height="6" rx="3" fill="#151515"/>
+    <rect x="39" y="24" width="42" height="5" rx="2.5" fill="#ED171F"/>
+  </g>
+
+  <!-- Leaf Generation Nodes -->
+  <g fill="#F5F5F5" stroke="#B8C4D1" stroke-width="2">
+    <circle cx="115" cy="95" r="22"/>
+    <circle cx="245" cy="95" r="22"/>
+    <circle cx="395" cy="95" r="22"/>
+    <circle cx="525" cy="95" r="22"/>
+  </g>
+  <g fill="#151515">
+    <circle cx="115" cy="90" r="6"/><path d="M104 106 C107 99 123 99 126 106" stroke="#151515" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="245" cy="90" r="6"/><path d="M234 106 C237 99 253 99 256 106" stroke="#151515" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="395" cy="90" r="6"/><path d="M384 106 C387 99 403 99 406 106" stroke="#151515" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="525" cy="90" r="6"/><path d="M514 106 C517 99 533 99 536 106" stroke="#151515" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>
