@@ -151,6 +151,11 @@ const _targetGoal = new THREE.Vector3();
 const _projVec = new THREE.Vector3();
 const _pointerNdc = new THREE.Vector2();
 const _viewOffset = new THREE.Vector3();
+const _trailPos = new THREE.Vector3();
+const _trailTan = new THREE.Vector3();
+const _trailSide = new THREE.Vector3();
+const _trailUp = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
 
 function detectSoftwareWebGL() {
   try {
@@ -364,6 +369,378 @@ function createFloatingIcon(index, accentColor) {
   }
 
   return group;
+}
+
+function createDigitalStardustTrail(scene, monolithEntries, pixelRatio) {
+  const curvePoints = monolithEntries.map((entry) => {
+    const { x, z } = entry.unit.position;
+    return new THREE.Vector3(x, entry.monoH + 0.46, z);
+  });
+  const journeyCurve = new THREE.CatmullRomCurve3(curvePoints, false, 'centripetal', 0.45);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  // Layer 1: Subtle path constellation motes along the ascending staircase curve
+  // Highlights traversed progression behind and around the active position
+  const PATH_COUNT = 168;
+  const pathGeo = new THREE.BufferGeometry();
+  const pathPositions = new Float32Array(PATH_COUNT * 3);
+  const pathCurveT = new Float32Array(PATH_COUNT);
+  const pathSizes = new Float32Array(PATH_COUNT);
+  const pathSeeds = new Float32Array(PATH_COUNT);
+  const pathColorMix = new Float32Array(PATH_COUNT);
+
+  for (let i = 0; i < PATH_COUNT; i += 1) {
+    const u = i / (PATH_COUNT - 1);
+    journeyCurve.getPointAt(u, _trailPos);
+    journeyCurve.getTangentAt(u, _trailTan).normalize();
+    _trailSide.crossVectors(_trailTan, _worldUp).normalize();
+    _trailUp.crossVectors(_trailSide, _trailTan).normalize();
+
+    const angle = i * 2.3999632; // golden-angle spiral distribution around staircase spline
+    const radial = 0.14 + ((i * 37) % 100) / 100 * 0.48;
+    const ox = Math.cos(angle) * radial;
+    const oy = Math.abs(Math.sin(angle)) * radial * 0.65 + 0.08;
+
+    pathPositions[i * 3] = _trailPos.x + _trailSide.x * ox + _trailUp.x * oy;
+    pathPositions[i * 3 + 1] = _trailPos.y + _trailSide.y * ox + _trailUp.y * oy;
+    pathPositions[i * 3 + 2] = _trailPos.z + _trailSide.z * ox + _trailUp.z * oy;
+
+    pathCurveT[i] = u;
+    pathSizes[i] = 10 + ((i * 19) % 11);
+    pathSeeds[i] = (i * 1.6180339) % (Math.PI * 2);
+    pathColorMix[i] = (i * 0.381966) % 1.0;
+  }
+
+  pathGeo.setAttribute('position', new THREE.BufferAttribute(pathPositions, 3));
+  pathGeo.setAttribute('aCurveT', new THREE.BufferAttribute(pathCurveT, 1));
+  pathGeo.setAttribute('aSize', new THREE.BufferAttribute(pathSizes, 1));
+  pathGeo.setAttribute('aSeed', new THREE.BufferAttribute(pathSeeds, 1));
+  pathGeo.setAttribute('aColorMix', new THREE.BufferAttribute(pathColorMix, 1));
+
+  const pathMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uProgress: { value: 0.5 },
+      uPixelRatio: { value: pixelRatio },
+      uScale: { value: 185.0 }
+    },
+    vertexShader: `
+      attribute float aCurveT;
+      attribute float aSize;
+      attribute float aSeed;
+      attribute float aColorMix;
+
+      uniform float uTime;
+      uniform float uProgress;
+      uniform float uPixelRatio;
+      uniform float uScale;
+
+      varying float vAlpha;
+      varying float vColorMix;
+      varying float vSeed;
+      varying float vFocus;
+
+      void main() {
+        float traversed = smoothstep(uProgress + 0.09, uProgress - 0.12, aCurveT);
+        float headBeacon = exp(-pow((aCurveT - uProgress) * 8.5, 2.0));
+        float wave = 0.5 + 0.5 * sin(uTime * 1.8 - aCurveT * 14.0 + aSeed);
+
+        vAlpha = mix(0.14, 0.72, traversed) + headBeacon * 0.42;
+        vAlpha *= mix(0.84, 1.0, wave);
+        vColorMix = aColorMix;
+        vSeed = aSeed;
+        vFocus = headBeacon;
+
+        vec3 displaced = position;
+        displaced.y += sin(uTime * 1.3 + aSeed * 3.0) * 0.045 * (0.35 + traversed * 0.65);
+
+        vec4 mvPosition = modelViewMatrix * vec4(displaced, 1.0);
+        float sizeBoost = 0.8 + traversed * 0.32 + headBeacon * 0.6;
+        gl_PointSize = clamp(aSize * sizeBoost * uPixelRatio * (uScale / max(1.0, -mvPosition.z)) * 0.14, 2.0, 34.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying float vAlpha;
+      varying float vColorMix;
+      varying float vSeed;
+      varying float vFocus;
+
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float d = length(uv);
+        if (d > 0.5) discard;
+
+        float halo = exp(-d * d * 18.0);
+        float core = exp(-d * d * 68.0);
+        float starCross = (exp(-abs(uv.x) * 20.0) * exp(-abs(uv.y) * 5.0) +
+                           exp(-abs(uv.y) * 20.0) * exp(-abs(uv.x) * 5.0)) * 0.35;
+        float shape = halo * 0.7 + core + starCross;
+
+        vec3 crimson = vec3(0.929, 0.090, 0.122);
+        vec3 ember   = vec3(1.000, 0.380, 0.410);
+        vec3 steel   = vec3(0.722, 0.769, 0.820);
+        vec3 arctic  = vec3(0.961, 0.961, 0.961);
+
+        vec3 baseTint = vColorMix < 0.52
+          ? mix(crimson, ember, vColorMix / 0.52)
+          : mix(steel, arctic, (vColorMix - 0.52) / 0.48);
+
+        vec3 finalColor = mix(baseTint, arctic, clamp(core * 0.72 + vFocus * 0.25, 0.0, 1.0));
+        float twinkle = 0.82 + 0.18 * sin(uTime * 5.5 + vSeed * 9.0);
+        float alpha = clamp(shape * vAlpha * twinkle, 0.0, 1.0);
+
+        gl_FragColor = vec4(finalColor, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+
+  const pathPoints = new THREE.Points(pathGeo, pathMat);
+  pathPoints.frustumCulled = false;
+  group.add(pathPoints);
+
+  // Layer 2: Dynamic digital stardust wake emitted as user scrolls/moves along the 3D journey
+  const POOL_COUNT = 260;
+  const trailGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(POOL_COUNT * 3);
+  const velocities = new Float32Array(POOL_COUNT * 3);
+  const ages = new Float32Array(POOL_COUNT);
+  const maxLives = new Float32Array(POOL_COUNT);
+  const lifeRatios = new Float32Array(POOL_COUNT); // -1 = inactive
+  const sizes = new Float32Array(POOL_COUNT);
+  const colorMix = new Float32Array(POOL_COUNT);
+  const seeds = new Float32Array(POOL_COUNT);
+
+  lifeRatios.fill(-1);
+
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  trailGeo.setAttribute('aLife', new THREE.BufferAttribute(lifeRatios, 1));
+  trailGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  trailGeo.setAttribute('aColorMix', new THREE.BufferAttribute(colorMix, 1));
+  trailGeo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+
+  const trailMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: pixelRatio },
+      uScale: { value: 210.0 }
+    },
+    vertexShader: `
+      attribute float aLife;
+      attribute float aSize;
+      attribute float aColorMix;
+      attribute float aSeed;
+
+      uniform float uPixelRatio;
+      uniform float uScale;
+
+      varying float vLife;
+      varying float vColorMix;
+      varying float vSeed;
+
+      void main() {
+        vLife = aLife;
+        vColorMix = aColorMix;
+        vSeed = aSeed;
+
+        if (aLife < 0.0 || aLife >= 1.0) {
+          gl_PointSize = 0.0;
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+
+        float envelope = smoothstep(0.0, 0.14, aLife) * (1.0 - smoothstep(0.55, 1.0, aLife));
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(aSize * (0.65 + 0.55 * envelope) * uPixelRatio * (uScale / max(1.0, -mvPosition.z)) * 0.15, 0.0, 44.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+
+      varying float vLife;
+      varying float vColorMix;
+      varying float vSeed;
+
+      void main() {
+        if (vLife < 0.0 || vLife >= 1.0) discard;
+
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float d = length(uv);
+        if (d > 0.5) discard;
+
+        float fadeIn = smoothstep(0.0, 0.12, vLife);
+        float fadeOut = pow(1.0 - vLife, 1.55);
+        float envelope = fadeIn * fadeOut;
+
+        float halo = exp(-d * d * 15.0);
+        float core = exp(-d * d * 64.0);
+        float crossGlint = (exp(-abs(uv.x) * 18.0) * exp(-abs(uv.y) * 4.2) +
+                            exp(-abs(uv.y) * 18.0) * exp(-abs(uv.x) * 4.2)) * 0.42;
+        float intensity = halo * 0.65 + core + crossGlint;
+
+        vec3 crimson = vec3(0.929, 0.090, 0.122);
+        vec3 ember   = vec3(1.000, 0.360, 0.390);
+        vec3 steel   = vec3(0.722, 0.769, 0.820);
+        vec3 arctic  = vec3(0.961, 0.961, 0.961);
+
+        vec3 tint = vColorMix < 0.58
+          ? mix(crimson, ember, vColorMix / 0.58)
+          : mix(steel, arctic, (vColorMix - 0.58) / 0.42);
+
+        vec3 finalColor = mix(tint, arctic, core * 0.78);
+        float twinkle = 0.76 + 0.24 * sin(uTime * 7.2 + vSeed * 14.0);
+        float alpha = clamp(intensity * envelope * twinkle * 0.95, 0.0, 1.0);
+
+        gl_FragColor = vec4(finalColor, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+
+  const trailPoints = new THREE.Points(trailGeo, trailMat);
+  trailPoints.frustumCulled = false;
+  group.add(trailPoints);
+
+  let writeIdx = 0;
+  let smoothedProgress = 0.5;
+  let ambientCarry = 0;
+
+  const spawnParticle = (u, dirSign, speedBoost) => {
+    const clampedU = THREE.MathUtils.clamp(u, 0, 1);
+    journeyCurve.getPointAt(clampedU, _trailPos);
+    journeyCurve.getTangentAt(clampedU, _trailTan).normalize();
+    _trailSide.crossVectors(_trailTan, _worldUp).normalize();
+    _trailUp.crossVectors(_trailSide, _trailTan).normalize();
+
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 0.12 + Math.random() * 0.62;
+    const backLag = -dirSign * (0.08 + Math.random() * 0.38);
+
+    const idx3 = writeIdx * 3;
+    positions[idx3] =
+      _trailPos.x +
+      _trailSide.x * Math.cos(angle) * radius +
+      _trailUp.x * Math.sin(angle) * radius * 0.75 +
+      _trailTan.x * backLag;
+    positions[idx3 + 1] =
+      _trailPos.y +
+      _trailSide.y * Math.cos(angle) * radius +
+      _trailUp.y * Math.sin(angle) * radius * 0.75 +
+      _trailTan.y * backLag;
+    positions[idx3 + 2] =
+      _trailPos.z +
+      _trailSide.z * Math.cos(angle) * radius +
+      _trailUp.z * Math.sin(angle) * radius * 0.75 +
+      _trailTan.z * backLag;
+
+    const wakeSpeed = (0.28 + Math.random() * 0.68) * (0.6 + speedBoost * 0.6);
+    velocities[idx3] =
+      -dirSign * _trailTan.x * wakeSpeed + _trailSide.x * (Math.random() - 0.5) * 0.34;
+    velocities[idx3 + 1] =
+      0.26 + Math.random() * 0.44 - dirSign * _trailTan.y * wakeSpeed * 0.35;
+    velocities[idx3 + 2] =
+      -dirSign * _trailTan.z * wakeSpeed + _trailSide.z * (Math.random() - 0.5) * 0.34;
+
+    ages[writeIdx] = 0;
+    maxLives[writeIdx] = 1.45 + Math.random() * 1.15;
+    lifeRatios[writeIdx] = 0.001;
+    sizes[writeIdx] = 15 + Math.random() * 21;
+    colorMix[writeIdx] = Math.random();
+    seeds[writeIdx] = Math.random() * Math.PI * 2;
+
+    writeIdx = (writeIdx + 1) % POOL_COUNT;
+  };
+
+  return {
+    update(dt, elapsed, targetProgress, externalScrollDelta) {
+      const prevProgress = smoothedProgress;
+      smoothedProgress = THREE.MathUtils.damp(smoothedProgress, targetProgress, 7.5, dt);
+
+      pathMat.uniforms.uTime.value = elapsed;
+      pathMat.uniforms.uProgress.value = smoothedProgress;
+      trailMat.uniforms.uTime.value = elapsed;
+
+      const deltaP = smoothedProgress - prevProgress;
+      const absDeltaP = Math.abs(deltaP);
+      const scrollEnergy = absDeltaP + Math.abs(externalScrollDelta) * 0.55;
+      const dirSign = deltaP >= 0 ? 1 : -1;
+
+      // Spawn continuous stardust wake across any scroll/pan/milestone arc traveled this frame
+      if (scrollEnergy > 0.0005) {
+        const count = Math.min(14, Math.max(1, Math.round(scrollEnergy * 190)));
+        const speedBoost = Math.min(2.4, scrollEnergy * 48);
+        for (let s = 0; s < count; s += 1) {
+          const frac = count === 1 ? 1 : s / (count - 1);
+          const u = THREE.MathUtils.lerp(prevProgress, smoothedProgress, frac);
+          spawnParticle(u, dirSign, speedBoost);
+        }
+      }
+
+      // Gentle ambient stardust trickle at the active progression node
+      ambientCarry += dt * 4.5;
+      while (ambientCarry >= 1) {
+        ambientCarry -= 1;
+        spawnParticle(smoothedProgress + (Math.random() - 0.5) * 0.025, dirSign, 0.35);
+      }
+
+      // Integrate active wake particles in-place (zero allocations)
+      let anyUpdated = false;
+      for (let i = 0; i < POOL_COUNT; i += 1) {
+        if (lifeRatios[i] < 0) continue;
+        anyUpdated = true;
+        ages[i] += dt;
+        const ratio = ages[i] / maxLives[i];
+        if (ratio >= 1) {
+          lifeRatios[i] = -1;
+          continue;
+        }
+        lifeRatios[i] = ratio;
+
+        const idx3 = i * 3;
+        const drag = 1 - Math.min(0.45, dt * 0.85);
+        velocities[idx3] *= drag;
+        velocities[idx3 + 1] = velocities[idx3 + 1] * drag + dt * 0.06;
+        velocities[idx3 + 2] *= drag;
+
+        const swirl = Math.sin(elapsed * 2.2 + seeds[i] * 8.0) * 0.12 * dt;
+        positions[idx3] += velocities[idx3] * dt + swirl;
+        positions[idx3 + 1] += velocities[idx3 + 1] * dt;
+        positions[idx3 + 2] += velocities[idx3 + 2] * dt - swirl * 0.6;
+      }
+
+      if (anyUpdated || scrollEnergy > 0.0005) {
+        trailGeo.attributes.position.needsUpdate = true;
+        trailGeo.attributes.aLife.needsUpdate = true;
+        trailGeo.attributes.aSize.needsUpdate = true;
+        trailGeo.attributes.aColorMix.needsUpdate = true;
+        trailGeo.attributes.aSeed.needsUpdate = true;
+      }
+    },
+    setStaticProgress(progress) {
+      smoothedProgress = THREE.MathUtils.clamp(progress, 0, 1);
+      pathMat.uniforms.uProgress.value = smoothedProgress;
+      pathMat.uniforms.uTime.value = 0;
+    },
+    setPixelRatio(dpr) {
+      pathMat.uniforms.uPixelRatio.value = dpr;
+      trailMat.uniforms.uPixelRatio.value = dpr;
+    },
+    dispose() {
+      pathGeo.dispose();
+      pathMat.dispose();
+      trailGeo.dispose();
+      trailMat.dispose();
+    }
+  };
 }
 
 function initJourney3D() {
@@ -892,6 +1269,7 @@ function initJourney3D() {
       index: i,
       milestone,
       unit,
+      monoH,
       trimMat,
       iconGroup,
       iconBaseY,
@@ -900,6 +1278,12 @@ function initJourney3D() {
       progress
     });
   }
+
+  const stardustTrail = createDigitalStardustTrail(
+    scene,
+    monolithEntries,
+    maxDpr
+  );
 
   /* ===== FOCUS, SIDE-SCROLL, ZOOM & DYNAMIC VIEW CONTROLS ===== */
   const applyZoom = (factorMultiplier) => {
@@ -1221,11 +1605,18 @@ function initJourney3D() {
 
   /* ===== SCROLL-TRIGGERED CAMERA DRIFT IN OVERVIEW MODE ===== */
   let scrollProgress = 0.5;
+  let lastTrailScroll = 0.5;
   const updateSectionScroll = () => {
     const rect = stageEl.getBoundingClientRect();
     const vh = window.innerHeight || 800;
     const raw = (vh - rect.top) / (vh + rect.height);
     scrollProgress = THREE.MathUtils.clamp(raw, 0, 1);
+    if (prefersReducedMotion) {
+      const staticProg = activeIndex >= 0
+        ? activeIndex / (MILESTONES.length - 1)
+        : THREE.MathUtils.clamp(panProgress + (scrollProgress - 0.5) * 0.16, 0, 1);
+      stardustTrail.setStaticProgress(staticProg);
+    }
   };
   window.addEventListener('scroll', updateSectionScroll, { passive: true });
   updateSectionScroll();
@@ -1245,6 +1636,7 @@ function initJourney3D() {
     }
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    stardustTrail.setPixelRatio(renderer.getPixelRatio());
     if (reflector && reflector.getRenderTarget) {
       const rt = reflector.getRenderTarget();
       rt.setSize(
@@ -1419,6 +1811,18 @@ function initJourney3D() {
         controls.target.y = THREE.MathUtils.damp(controls.target.y, ty, 2.4, dt);
         controls.target.z = THREE.MathUtils.damp(controls.target.z, tz, 2.4, dt);
       }
+    }
+
+    const trailTarget = activeIndex >= 0
+      ? activeIndex / (MILESTONES.length - 1)
+      : THREE.MathUtils.clamp(panProgress + (scrollProgress - 0.5) * 0.18, 0, 1);
+    const scrollDelta = scrollProgress - lastTrailScroll;
+    lastTrailScroll = scrollProgress;
+
+    if (prefersReducedMotion) {
+      stardustTrail.setStaticProgress(trailTarget);
+    } else {
+      stardustTrail.update(dt, elapsed, trailTarget, scrollDelta);
     }
 
     controls.update();
