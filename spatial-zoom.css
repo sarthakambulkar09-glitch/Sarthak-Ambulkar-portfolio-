@@ -1,0 +1,88 @@
+/* ==========================================================
+   SPATIAL ZOOM SCROLLING
+   Sections sit in 3D space: they zoom in from depth as they
+   arrive and zoom past the viewer as they leave.
+   Variables are set per-section by spatial-zoom.js.
+   ========================================================== */
+
+main {
+  perspective: 1400px;
+  perspective-origin: 50% 40%;
+}
+
+.sz-layer {
+  transform-origin: 50% var(--sz-oy, 50%);
+  transform: translate3d(0, 0, var(--sz-z, 0px)) scale(var(--sz-scale, 1));
+  opacity: var(--sz-opacity, 1);
+  filter: blur(var(--sz-blur, 0px));
+  will-change: transform, opacity, filter;
+  backface-visibility: hidden;
+}
+
+/* Soft vignette that pulses as you "travel" between sections */
+.sz-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 55%,
+    rgba(21, 21, 21, calc(var(--sz-vignette, 0) * 0.22)) 100%
+  );
+}
+
+/* Depth readout: small section counter that scales with travel */
+.sz-depth {
+  position: fixed;
+  right: clamp(12px, 2vw, 28px);
+  top: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.sz-depth__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--red);
+  background: transparent;
+  transition: transform 0.4s var(--ease-out), background 0.3s ease;
+}
+
+.sz-depth__dot.is-active {
+  background: var(--red);
+  transform: scale(1.7);
+}
+
+@media (max-width: 900px) {
+  main {
+    perspective: 900px;
+  }
+
+  .sz-depth {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main {
+    perspective: none;
+  }
+
+  .sz-layer {
+    transform: none;
+    opacity: 1;
+    filter: none;
+    will-change: auto;
+  }
+
+  .sz-vignette,
+  .sz-depth {
+    display: none;
+  }
+}
