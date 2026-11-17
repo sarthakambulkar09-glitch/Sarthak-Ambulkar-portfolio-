@@ -1,0 +1,239 @@
+/* ==========================================================
+   EXTRA EFFECTS — scroll animation, typography, flexbox
+   Loaded after style.css. Driven by effects.js.
+   All motion is disabled under prefers-reduced-motion.
+   ========================================================== */
+
+/* ---------- 1. Staggered reveal (uses --fx-i set by JS) ---------- */
+.reveal {
+  transition-delay: calc(var(--fx-i, 0) * 90ms);
+}
+
+/* ---------- 2. Split-text headings: words slide up from a mask ---------- */
+.fx-split {
+  display: block;
+}
+
+.fx-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+.fx-word__inner {
+  display: inline-block;
+  transform: translateY(110%) rotate(4deg);
+  transform-origin: left bottom;
+  transition: transform 0.9s var(--ease-out);
+  transition-delay: calc(var(--w, 0) * 70ms);
+  will-change: transform;
+}
+
+.fx-split.is-in .fx-word__inner {
+  transform: translateY(0) rotate(0);
+}
+
+/* Section headings: tracking tightens as they scroll into place */
+.section-heading,
+.journey3d-heading {
+  letter-spacing: calc(0.06em - var(--fx-p, 1) * 0.06em);
+}
+
+/* ---------- 3. Scroll-scrubbed text: words fill in as you scroll ---------- */
+.fx-scrub .fx-scrub__word {
+  opacity: 0.22;
+  transition: opacity 0.25s linear, color 0.25s linear;
+}
+
+.fx-scrub .fx-scrub__word.is-lit {
+  opacity: 1;
+}
+
+/* ---------- 4. Gradient sweep on red accent words ---------- */
+.fx-split .text-red .fx-word__inner,
+.section-heading:not(.fx-split) .text-red {
+  background: linear-gradient(100deg, var(--red) 0%, #ff6a3d 45%, var(--red-dark) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: fx-sweep 5s ease-in-out infinite alternate;
+}
+
+@keyframes fx-sweep {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+/* ---------- 5. Outline-to-fill ghost numerals on pillar cards ---------- */
+.pillar-card__index {
+  -webkit-text-stroke: 1px var(--red);
+  color: transparent;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  transition: color 0.35s ease, letter-spacing 0.45s var(--ease-out);
+}
+
+.pillar-card:hover .pillar-card__index {
+  color: var(--red);
+  letter-spacing: 0.2em;
+}
+
+/* ---------- 6. Flexbox: expanding pillar panels ---------- */
+@media (min-width: 900px) {
+  .pillars-grid {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(16px, 2vw, 24px);
+  }
+
+  .pillar-card {
+    flex: 1 1 0;
+    min-width: 0;
+    transition:
+      flex-grow 0.6s var(--ease-out),
+      transform 0.22s var(--ease-out),
+      border-color 0.22s ease,
+      box-shadow 0.22s ease,
+      opacity 0.65s var(--ease-out);
+  }
+
+  .pillars-grid:hover .pillar-card {
+    flex-grow: 0.7;
+  }
+
+  .pillars-grid .pillar-card:hover {
+    flex-grow: 1.9;
+  }
+}
+
+/* ---------- 7. Flexbox: hero tech badges spread & lift on hover ---------- */
+.hero-tech-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tech-badge {
+  flex: 0 1 auto;
+  transition: flex-grow 0.4s var(--ease-out), transform 0.3s var(--ease-out), box-shadow 0.3s ease;
+}
+
+.hero-tech-list:hover .tech-badge {
+  opacity: 0.6;
+}
+
+.hero-tech-list .tech-badge:hover {
+  flex-grow: 1;
+  opacity: 1;
+  transform: translateY(-4px) rotate(-1.5deg);
+  box-shadow: 0 10px 22px -8px rgba(237, 23, 31, 0.45);
+}
+
+/* ---------- 8. Flexbox: skill chips grow on hover, neighbours shrink ---------- */
+.skill-items {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.skill-items > * {
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s ease;
+}
+
+.skill-items > *:hover {
+  transform: translateY(-3px) scale(1.04);
+}
+
+/* ---------- 9. 3D tilt + glare on project cards ---------- */
+.project-card {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.project-card.is-tilting {
+  transition: transform 0.08s linear, opacity 0.65s var(--ease-out), box-shadow 0.22s ease;
+}
+
+.project-card.is-visible {
+  transform:
+    perspective(900px)
+    rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg));
+}
+
+.project-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.28),
+    transparent 55%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.project-card.is-tilting::after {
+  opacity: 1;
+}
+
+/* ---------- 10. Scroll-linked parallax drift on thumbnails ---------- */
+.project-card__thumb img,
+.project-card__thumb svg {
+  transform: translateY(var(--thumb-y, 0px)) scale(1.08);
+  transition: transform 0.2s linear;
+}
+
+/* ---------- 11. Marquee speeds up with scroll velocity ---------- */
+[data-fx-skew] {
+  transform: skewY(var(--fx-skew, 0deg));
+  transition: transform 0.25s ease-out;
+}
+
+/* ---------- 12. Animated underline links in nav ---------- */
+.nav-link {
+  background-image: linear-gradient(var(--red), var(--red));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 2px;
+  transition: background-size 0.35s var(--ease-out), color 0.2s ease;
+}
+
+.nav-link:hover {
+  background-size: 100% 2px;
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .fx-word__inner {
+    transform: none;
+    transition: none;
+  }
+
+  .fx-scrub .fx-scrub__word {
+    opacity: 1;
+  }
+
+  .fx-split .text-red .fx-word__inner,
+  .section-heading:not(.fx-split) .text-red {
+    animation: none;
+  }
+
+  .section-heading,
+  .journey3d-heading {
+    letter-spacing: normal;
+  }
+
+  .project-card.is-visible,
+  .project-card__thumb img,
+  .project-card__thumb svg,
+  [data-fx-skew] {
+    transform: none;
+  }
+}
