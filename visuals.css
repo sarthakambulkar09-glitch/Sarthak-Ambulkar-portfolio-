@@ -58,6 +58,7 @@
 
 /* ---------- 3. Particle depth field + cursor orb ---------- */
 .vx-canvas {
+  transition: opacity 0.5s ease;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -68,6 +69,7 @@
 }
 
 .vx-orb {
+  transition: opacity 0.5s ease;
   position: fixed;
   left: 0;
   top: 0;

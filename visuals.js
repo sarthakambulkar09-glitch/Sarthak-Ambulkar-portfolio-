@@ -196,6 +196,12 @@
       el.style.setProperty('--lz-r', `${clamp(off * 0.06, -2.4, 2.4).toFixed(3)}deg`);
     });
 
+    // keep the first page clean: hide particles and cursor light while Home is in view
+    const hero = document.getElementById('home');
+    const onHero = hero ? y < hero.offsetHeight * 0.7 : false;
+    canvas.style.opacity = onHero ? '0' : '';
+    if (orb) orb.style.opacity = onHero ? '0' : '';
+
     // particles
     pointer.x += (pointer.tx - pointer.x) * 0.05;
     pointer.y += (pointer.ty - pointer.y) * 0.05;

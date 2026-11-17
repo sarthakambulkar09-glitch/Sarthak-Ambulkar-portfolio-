@@ -3,7 +3,8 @@
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-  const ids = ['home', 'about', 'projects', 'skills', 'contact'];
+  // Home stays flat and sharp: no zoom, fade or blur on the first page.
+  const ids = ['about', 'projects', 'skills', 'contact'];
 
   const items = ids
     .map((id) => {
