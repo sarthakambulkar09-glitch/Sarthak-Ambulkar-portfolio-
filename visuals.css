@@ -1,0 +1,173 @@
+/* ==========================================================
+   VISUALS PACK — 3D glow cards, jumbled lazy scroll, particles,
+   cursor orb, magnetic buttons, scramble text.
+   Loaded after effects.css / spatial-zoom.css. Driven by visuals.js.
+   ========================================================== */
+
+:root {
+  --vx-red: 237, 23, 31;
+  --vx-ember: 255, 106, 61;
+}
+
+/* ---------- 1. Glowing 3D flex cards (cursor-follow neon border) ---------- */
+.vx-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.vx-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  background:
+    radial-gradient(
+      280px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(var(--vx-red), 1),
+      rgba(var(--vx-ember), 0.6) 38%,
+      transparent 72%
+    );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.vx-glow:hover::before,
+.vx-glow:focus-within::before {
+  opacity: 1;
+}
+
+.vx-glow:hover {
+  box-shadow:
+    0 0 0 1px rgba(var(--vx-red), 0.35),
+    0 0 38px -4px rgba(var(--vx-red), 0.38),
+    0 26px 60px -22px rgba(var(--vx-red), 0.55);
+}
+
+/* ---------- 2. Jumbled lazy scroll: elements lag/lead by different amounts ---------- */
+.vx-lazy {
+  translate: 0 var(--lz-y, 0px);
+  rotate: var(--lz-r, 0deg);
+  will-change: translate, rotate;
+}
+
+/* ---------- 3. Particle depth field + cursor orb ---------- */
+.vx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.vx-orb {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 360px;
+  margin: -180px 0 0 -180px;
+  border-radius: 50%;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(var(--vx-red), 0.16) 0%,
+    rgba(var(--vx-ember), 0.07) 38%,
+    transparent 68%
+  );
+  mix-blend-mode: multiply;
+  transform: translate3d(var(--ox, -999px), var(--oy, -999px), 0);
+  will-change: transform;
+}
+
+/* ---------- 4. Neon scroll-progress bar ---------- */
+.scroll-progress__bar {
+  box-shadow: 0 0 12px rgba(var(--vx-red), 0.9), 0 0 26px rgba(var(--vx-red), 0.55);
+}
+
+/* ---------- 5. Buttons: magnetic pull + glow ---------- */
+.btn {
+  translate: var(--mx-x, 0px) var(--mx-y, 0px);
+  transition: translate 0.25s var(--ease-out), box-shadow 0.3s ease, transform 0.3s var(--ease-out);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 0 0 1px rgba(var(--vx-red), 0.4), 0 10px 34px -4px rgba(var(--vx-red), 0.7);
+}
+
+/* ---------- 6. Scramble text keeps its width steady while it jumbles ---------- */
+.vx-scramble {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 7. Hero card: slow 3D float ---------- */
+.hero-visual {
+  animation: vx-float 7s ease-in-out infinite;
+}
+
+@keyframes vx-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -10px; }
+}
+
+/* ---------- 8. Marquee words glow as they pass ---------- */
+.marquee-track {
+  text-shadow: 0 0 18px rgba(var(--vx-red), 0.35);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .vx-orb {
+    display: none;
+  }
+
+  .vx-canvas {
+    opacity: 0.4;
+  }
+}
+
+@media (hover: none) {
+  .vx-glow::before {
+    opacity: 0.45;
+  }
+
+  .vx-orb {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .hero-visual {
+    animation: none;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .vx-lazy {
+    translate: none;
+    rotate: none;
+    will-change: auto;
+  }
+
+  .vx-canvas,
+  .vx-orb {
+    display: none;
+  }
+
+  .hero-visual {
+    animation: none;
+  }
+
+  .btn {
+    translate: none;
+  }
+}
