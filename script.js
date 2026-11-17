@@ -3,7 +3,6 @@
   const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const hasFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   const GITHUB_URL = 'https://github.com/sarthakambulkar09-glitch';
   const LINKEDIN_URL = 'https://www.linkedin.com/in/sarthak-ambulkar-935384432';
@@ -72,25 +71,27 @@
     let pauseTicks = 14;
 
     window.setInterval(() => {
+      const activeRoles =
+        Array.isArray(window.__SA_ROLES__) && window.__SA_ROLES__.length ? window.__SA_ROLES__ : roles;
+      if (roleIdx >= activeRoles.length) roleIdx = 0;
       if (pauseTicks > 0) {
         pauseTicks -= 1;
         return;
       }
-      const current = roles[roleIdx];
       if (deleting) {
         charIdx -= 1;
         if (charIdx <= 0) {
           deleting = false;
-          roleIdx = (roleIdx + 1) % roles.length;
+          roleIdx = (roleIdx + 1) % activeRoles.length;
         }
       } else {
         charIdx += 1;
-        if (charIdx >= roles[roleIdx].length) {
+        if (charIdx >= activeRoles[roleIdx].length) {
           deleting = true;
           pauseTicks = 20;
         }
       }
-      roleText.textContent = roles[roleIdx].slice(0, Math.max(0, charIdx));
+      roleText.textContent = activeRoles[roleIdx].slice(0, Math.max(0, charIdx));
     }, 68);
   }
 
@@ -98,7 +99,6 @@
   const progressBar = $('#scrollProgressBar');
   const toTopBtn = $('#toTopBtn');
   const sections = $$('main section[id]');
-  const navLinks = $$('.nav-link, .mobile-drawer__link');
   const parallaxNodes = $$('[data-parallax]');
   let scrollQueued = false;
 
@@ -122,7 +122,7 @@
       }
     });
 
-    navLinks.forEach((link) => {
+    $$('.nav-link, .mobile-drawer__link').forEach((link) => {
       const target = link.getAttribute('href');
       link.classList.toggle('is-active', target === `#${activeId}`);
     });
@@ -198,24 +198,10 @@
     revealEls.forEach((el) => observer.observe(el));
   }
 
-  /* ===== PROJECT CARD 3D TILT ===== */
-  if (hasFinePointer && !prefersReducedMotion) {
-    $$('.project-card').forEach((card) => {
-      card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / rect.width - 0.5;
-        const y = (e.clientY - rect.top) / rect.height - 0.5;
-        card.style.transform = `perspective(900px) rotateY(${x * 5}deg) rotateX(${-y * 5}deg) translateY(-4px)`;
-      });
-      card.addEventListener('mouseleave', () => {
-        card.style.transform = '';
-      });
-    });
-  }
+  /* Project card 3D tilt, glare & touch handling is unified in effects.js */
 
   /* ===== SKILLS FILTER TABS ===== */
   const filterButtons = $$('.filter-tab');
-  const skillItems = $$('.skill-item');
 
   filterButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -223,7 +209,7 @@
       btn.classList.add('is-active');
 
       const filter = btn.dataset.filter || 'all';
-      skillItems.forEach((skill) => {
+      $$('.skill-item').forEach((skill) => {
         const level = skill.dataset.level;
         const show = filter === 'all' || level === filter;
         skill.classList.toggle('is-hidden', !show);
@@ -257,6 +243,8 @@
     modal.setAttribute('aria-hidden', 'false');
     if (modalClose) modalClose.focus();
   };
+
+  window.__SA_MODAL__ = { open: openModal, close: closeModal, getBody: () => modalBody };
 
   if (modalClose) {
     modalClose.addEventListener('click', closeModal);
@@ -413,6 +401,9 @@
   const resumeBtn = $('#openResumeBtn');
   if (resumeBtn) {
     resumeBtn.addEventListener('click', () => {
+      if (typeof window.__SA_OPEN_CMS_RESUME__ === 'function' && window.__SA_OPEN_CMS_RESUME__(resumeBtn)) {
+        return;
+      }
       openModal(
         'Sarthak Ambulkar — Resume Overview',
         `
@@ -484,15 +475,16 @@
   const copyEmailBtn = $('#copyEmailBtn');
   if (copyEmailBtn && navigator.clipboard) {
     copyEmailBtn.addEventListener('click', async () => {
+      const targetEmail = window.__SA_CONTACT_EMAIL__ || CONTACT_EMAIL;
       try {
-        await navigator.clipboard.writeText(CONTACT_EMAIL);
+        await navigator.clipboard.writeText(targetEmail);
         const original = copyEmailBtn.innerHTML;
-        copyEmailBtn.textContent = `Copied: ${CONTACT_EMAIL}`;
+        copyEmailBtn.textContent = `Copied: ${targetEmail}`;
         window.setTimeout(() => {
           copyEmailBtn.innerHTML = original;
         }, 2400);
       } catch {
-        window.location.href = `mailto:${CONTACT_EMAIL}`;
+        window.location.href = `mailto:${targetEmail}`;
       }
     });
   }
@@ -531,12 +523,13 @@
         return;
       }
 
+      const targetEmail = window.__SA_CONTACT_EMAIL__ || CONTACT_EMAIL;
       const emailSubject = `[Portfolio] ${subjectVal} — from ${nameVal}`;
       const emailBody = `Name: ${nameVal}\nEmail: ${emailVal}\n\nMessage:\n${messageVal}`;
-      const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+      const mailtoHref = `mailto:${targetEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
 
       feedbackEl.innerHTML = `
-        <p>Your message is validated. Opening your email app to compose this message to <strong>${CONTACT_EMAIL}</strong> — press Send in your mail client to deliver.</p>
+        <p>Your message is validated. Opening your email app to compose this message to <strong>${targetEmail}</strong> — press Send in your mail client to deliver.</p>
         <div class="form-feedback__actions">
           <a class="btn-copy-draft" href="${mailtoHref}">Open Email App</a>
           <button type="button" class="btn-copy-draft" id="copyDraftBtn">Copy Message Draft</button>
@@ -548,7 +541,7 @@
       if (copyDraftBtn && navigator.clipboard) {
         copyDraftBtn.addEventListener('click', async () => {
           try {
-            await navigator.clipboard.writeText(`To: ${CONTACT_EMAIL}\nSubject: ${emailSubject}\n\n${emailBody}`);
+            await navigator.clipboard.writeText(`To: ${targetEmail}\nSubject: ${emailSubject}\n\n${emailBody}`);
             copyDraftBtn.textContent = 'Draft Copied!';
           } catch {
             copyDraftBtn.textContent = 'Copy unavailable';
@@ -558,5 +551,249 @@
 
       window.location.href = mailtoHref;
     });
+  }
+
+  /* ===== ABOUT: LIVE SCROLL & STEP-BY-STEP JOURNEY ASIDE ===== */
+  const ruledNote = $('#ruledJourneyNote');
+  const ruledViewport = $('#ruledNoteViewport');
+  const ruledList = $('#ruledNoteList');
+  const ruledCounter = $('#ruledStepCounter');
+  const ruledProgress = $('#ruledProgressFill');
+  const ruledToggle = $('#ruledLiveToggle');
+  const ruledNextBtn = $('#ruledNextBtn');
+
+  if (ruledNote && ruledViewport && ruledList) {
+    let stepItems = $$('.ruled-note__item', ruledList);
+    let totalSteps = Math.max(1, stepItems.length);
+    let activeStep = 1;
+    let isLive = !prefersReducedMotion;
+    let isInView = false;
+    let isHoverOrFocusPaused = false;
+    let manualPauseUntil = 0;
+    let programmaticScrollUntil = 0;
+    let liveTimerId = 0;
+
+    const refreshStepCache = () => {
+      stepItems = $$('.ruled-note__item', ruledList);
+      totalSteps = Math.max(1, stepItems.length);
+    };
+
+    const scrollViewportToStep = (item) => {
+      if (!item || prefersReducedMotion) return;
+      const viewH = ruledViewport.clientHeight;
+      if (ruledViewport.scrollHeight <= viewH + 2) return;
+      const maxTop = ruledViewport.scrollHeight - viewH;
+      const desiredTop = Math.max(0, Math.min(maxTop, item.offsetTop - viewH * 0.5 + item.offsetHeight * 0.5));
+      programmaticScrollUntil = performance.now() + 650;
+      ruledViewport.scrollTo({
+        top: desiredTop,
+        behavior: 'smooth'
+      });
+    };
+
+    const applyJourneyStep = (stepNum, { scrollViewport = true, revealOnlyUpTo = true } = {}) => {
+      refreshStepCache();
+      if (!stepItems.length) return;
+      const clamped = Math.max(1, Math.min(totalSteps, stepNum));
+      activeStep = clamped;
+
+      stepItems.forEach((item, idx) => {
+        const num = idx + 1;
+        const isActive = num === clamped;
+        const shouldReveal = prefersReducedMotion || (revealOnlyUpTo ? num <= clamped : true);
+        item.classList.toggle('is-revealed', shouldReveal);
+        item.classList.toggle('is-active', isActive);
+        const btn = item.querySelector('.ruled-note__step-btn');
+        if (btn) {
+          btn.setAttribute('aria-current', isActive ? 'step' : 'false');
+        }
+      });
+
+      const ratio = clamped / totalSteps;
+      if (ruledCounter) {
+        ruledCounter.textContent = `${String(clamped).padStart(2, '0')} / ${String(totalSteps).padStart(2, '0')}`;
+      }
+      if (ruledProgress) {
+        ruledProgress.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+      ruledList.style.setProperty('--journey-fill-ratio', ratio.toFixed(4));
+
+      if (scrollViewport) {
+        scrollViewportToStep(stepItems[clamped - 1]);
+      }
+    };
+
+    const scheduleNextLiveTick = () => {
+      if (liveTimerId) {
+        window.clearTimeout(liveTimerId);
+        liveTimerId = 0;
+      }
+      if (!isLive || !isInView || prefersReducedMotion) return;
+
+      const delay = activeStep >= totalSteps ? 2600 : 1550;
+      liveTimerId = window.setTimeout(() => {
+        if (!isLive || !isInView) return;
+        if (isHoverOrFocusPaused || performance.now() < manualPauseUntil) {
+          scheduleNextLiveTick();
+          return;
+        }
+        const next = activeStep >= totalSteps ? 1 : activeStep + 1;
+        applyJourneyStep(next, { scrollViewport: true, revealOnlyUpTo: true });
+        scheduleNextLiveTick();
+      }, delay);
+    };
+
+    const syncToggleUi = () => {
+      if (!ruledToggle) return;
+      ruledToggle.classList.toggle('is-live', isLive);
+      ruledToggle.setAttribute('aria-pressed', String(isLive));
+      ruledToggle.textContent = isLive ? 'Live' : 'Paused';
+      ruledToggle.setAttribute(
+        'aria-label',
+        isLive ? 'Pause live step-by-step journey reveal' : 'Resume live step-by-step journey reveal'
+      );
+    };
+
+    ruledList.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ruled-note__step-btn');
+      if (!btn) return;
+      const item = btn.closest('.ruled-note__item');
+      refreshStepCache();
+      const idx = stepItems.indexOf(item);
+      if (idx === -1) return;
+      manualPauseUntil = performance.now() + 4500;
+      applyJourneyStep(idx + 1, { scrollViewport: true, revealOnlyUpTo: true });
+      scheduleNextLiveTick();
+    });
+
+    if (ruledNextBtn) {
+      ruledNextBtn.addEventListener('click', () => {
+        manualPauseUntil = performance.now() + 4500;
+        const next = activeStep >= totalSteps ? 1 : activeStep + 1;
+        applyJourneyStep(next, { scrollViewport: true, revealOnlyUpTo: true });
+        scheduleNextLiveTick();
+      });
+    }
+
+    if (ruledToggle) {
+      ruledToggle.addEventListener('click', () => {
+        if (prefersReducedMotion) return;
+        isLive = !isLive;
+        manualPauseUntil = 0;
+        syncToggleUi();
+        if (isLive) {
+          scheduleNextLiveTick();
+        } else if (liveTimerId) {
+          window.clearTimeout(liveTimerId);
+          liveTimerId = 0;
+        }
+      });
+    }
+
+    // Pause cleanly while hovering or keyboard-focusing inside the note
+    ruledNote.addEventListener('mouseenter', () => {
+      isHoverOrFocusPaused = true;
+    });
+    ruledNote.addEventListener('mouseleave', () => {
+      isHoverOrFocusPaused = false;
+    });
+    ruledNote.addEventListener('focusin', () => {
+      isHoverOrFocusPaused = true;
+    });
+    ruledNote.addEventListener('focusout', (e) => {
+      if (!ruledNote.contains(e.relatedTarget)) {
+        isHoverOrFocusPaused = false;
+      }
+    });
+
+    // Live internal scroll tracking inside the note viewport
+    let innerScrollRaf = 0;
+    ruledViewport.addEventListener(
+      'scroll',
+      () => {
+        if (prefersReducedMotion || performance.now() < programmaticScrollUntil) return;
+        manualPauseUntil = performance.now() + 4200;
+        if (innerScrollRaf) return;
+        innerScrollRaf = window.requestAnimationFrame(() => {
+          innerScrollRaf = 0;
+          const centerY = ruledViewport.scrollTop + ruledViewport.clientHeight * 0.48;
+          let closestStep = activeStep;
+          let minDist = Infinity;
+          stepItems.forEach((item, idx) => {
+            const mid = item.offsetTop + item.offsetHeight * 0.5;
+            const dist = Math.abs(mid - centerY);
+            if (dist < minDist) {
+              minDist = dist;
+              closestStep = idx + 1;
+            }
+          });
+          if (closestStep !== activeStep) {
+            applyJourneyStep(closestStep, { scrollViewport: false, revealOnlyUpTo: true });
+          }
+        });
+      },
+      { passive: true }
+    );
+
+    // Sync step progression gently as the user scrolls past #about on the main page
+    let pageScrollRaf = 0;
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (prefersReducedMotion || !isInView || pageScrollRaf) return;
+        if (performance.now() < manualPauseUntil || isHoverOrFocusPaused) return;
+        pageScrollRaf = window.requestAnimationFrame(() => {
+          pageScrollRaf = 0;
+          const rect = ruledNote.getBoundingClientRect();
+          const vh = window.innerHeight || 1;
+          const raw = (vh * 0.85 - rect.top) / Math.max(180, vh * 0.62);
+          if (raw > 0 && raw < 1.15) {
+            const scrollMapped = Math.max(1, Math.min(totalSteps, Math.ceil(Math.min(1, raw) * totalSteps)));
+            if (scrollMapped > activeStep) {
+              applyJourneyStep(scrollMapped, { scrollViewport: true, revealOnlyUpTo: true });
+              scheduleNextLiveTick();
+            }
+          }
+        });
+      },
+      { passive: true }
+    );
+
+    if (prefersReducedMotion) {
+      applyJourneyStep(1, { scrollViewport: false, revealOnlyUpTo: false });
+      syncToggleUi();
+    } else if ('IntersectionObserver' in window) {
+      const noteObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            isInView = entry.isIntersecting;
+            if (isInView) {
+              scheduleNextLiveTick();
+            } else if (liveTimerId) {
+              window.clearTimeout(liveTimerId);
+              liveTimerId = 0;
+            }
+          });
+        },
+        { threshold: 0.25 }
+      );
+      noteObserver.observe(ruledNote);
+    } else {
+      isInView = true;
+      scheduleNextLiveTick();
+    }
+
+    applyJourneyStep(1, { scrollViewport: false, revealOnlyUpTo: true });
+    syncToggleUi();
+
+    window.__SA_REFRESH_RULED_NOTE__ = (resetStep = true) => {
+      refreshStepCache();
+      applyJourneyStep(resetStep ? 1 : Math.min(activeStep, totalSteps), {
+        scrollViewport: false,
+        revealOnlyUpTo: true
+      });
+      syncToggleUi();
+      scheduleNextLiveTick();
+    };
   }
 })();

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
-const MILESTONES = [
+const DEFAULT_MILESTONES = [
   {
     id: 'about',
     num: '01',
@@ -132,6 +132,41 @@ const MILESTONES = [
   }
 ];
 
+function parseAccentHex(raw, fallback = 0xed171f) {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string') {
+    const cleaned = raw.trim().replace(/^#/, '');
+    if (/^[0-9a-f]{6}$/i.test(cleaned)) {
+      return Number.parseInt(cleaned, 16);
+    }
+  }
+  return fallback;
+}
+
+function normalizeMilestoneList(list) {
+  if (!Array.isArray(list) || list.length === 0) return DEFAULT_MILESTONES.slice();
+  return list.map((item, idx) => {
+    const highlights = Array.isArray(item.highlights)
+      ? item.highlights.map(String).filter(Boolean)
+      : [];
+    const tags = Array.isArray(item.tags) ? item.tags.map(String).filter(Boolean) : [];
+    const fallbackAccent = idx % 3 === 1 ? 0xb8c4d1 : 0xed171f;
+    return {
+      id: String(item.slug || item.id || `milestone-${idx + 1}`),
+      num: String(idx + 1).padStart(2, '0'),
+      title: String(item.title || `Milestone ${idx + 1}`),
+      subtitle: String(item.subtitle || item.date_label || ''),
+      shortDesc: String(item.short_desc || item.shortDesc || item.summary || ''),
+      accentHex: parseAccentHex(item.accent_hex ?? item.accentHex, fallbackAccent),
+      summary: String(item.summary || item.short_desc || item.shortDesc || ''),
+      highlights: highlights.length ? highlights : [String(item.summary || item.short_desc || item.title || '')],
+      tags,
+      sectionHref: String(item.section_href || item.sectionHref || '#journey'),
+      sectionLabel: String(item.section_label || item.sectionLabel || 'Explore Section')
+    };
+  });
+}
+
 const OVERVIEW_CAM = new THREE.Vector3(-4.5, 9.2, 20.5);
 const OVERVIEW_TARGET = new THREE.Vector3(0.4, 3.1, -0.3);
 
@@ -156,6 +191,8 @@ const _trailTan = new THREE.Vector3();
 const _trailSide = new THREE.Vector3();
 const _trailUp = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
+const _charPos = new THREE.Vector3();
+const _charNextPos = new THREE.Vector3();
 
 function detectSoftwareWebGL() {
   try {
@@ -369,6 +406,267 @@ function createFloatingIcon(index, accentColor) {
   }
 
   return group;
+}
+
+function createContactShadowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(4, 4, 7, 0.72)');
+  grad.addColorStop(0.55, 'rgba(4, 4, 7, 0.34)');
+  grad.addColorStop(1, 'rgba(4, 4, 7, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createDeveloperCharacter(contactTex, isSoftwareGl) {
+  const root = new THREE.Group();
+  const bodyRoot = new THREE.Group();
+  root.add(bodyRoot);
+
+  // Sculpted PBR materials with deliberate dielectric/metal roughness contrast
+  const shoeSoleMat = new THREE.MeshStandardMaterial({
+    color: 0xf5f7fa,
+    roughness: 0.72,
+    metalness: 0.05
+  });
+  const shoeUpperMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1c22,
+    roughness: 0.44,
+    metalness: 0.18
+  });
+  const pantsMat = new THREE.MeshStandardMaterial({
+    color: 0x262934,
+    roughness: 0.86,
+    metalness: 0.04
+  });
+  const hoodieMat = new THREE.MeshStandardMaterial({
+    color: 0x17191e,
+    roughness: 0.82,
+    metalness: 0.08
+  });
+  const crimsonMat = new THREE.MeshStandardMaterial({
+    color: 0xed171f,
+    emissive: 0xed171f,
+    emissiveIntensity: 0.38,
+    roughness: 0.28,
+    metalness: 0.35
+  });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0xf1c29b,
+    roughness: 0.62,
+    metalness: 0.03
+  });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: 0x101116,
+    roughness: 0.88,
+    metalness: 0.05
+  });
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0xb8c4d1,
+    roughness: 0.2,
+    metalness: 0.85
+  });
+  const lensMat = new THREE.MeshPhysicalMaterial({
+    color: 0x181a24,
+    roughness: 0.08,
+    metalness: 0.32,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08
+  });
+  const laptopMat = new THREE.MeshStandardMaterial({
+    color: 0xd0d8e3,
+    roughness: 0.22,
+    metalness: 0.86
+  });
+  const screenGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xed171f,
+    emissive: 0xed171f,
+    emissiveIntensity: 0.85,
+    roughness: 0.2
+  });
+
+  // Ground contact shadow right under sneakers (y = 0.008 above step surface)
+  if (contactTex) {
+    const shadowDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.95),
+      new THREE.MeshBasicMaterial({
+        map: contactTex,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.012;
+    root.add(shadowDisc);
+  }
+
+  // Helper to build articulated leg + sneaker resting flush at sole y = 0
+  const buildLeg = (sideX) => {
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(sideX, 0.54, 0);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.076, 0.38, 12), pantsMat);
+    thigh.position.y = -0.19;
+    thigh.castShadow = !isSoftwareGl;
+    hipPivot.add(thigh);
+
+    // Sneaker upper & Arctic white sole ending strictly at hip (-0.54) -> world y = 0
+    const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.26), shoeUpperMat);
+    shoeUpper.position.set(0, -0.45, 0.035);
+    shoeUpper.castShadow = !isSoftwareGl;
+    hipPivot.add(shoeUpper);
+
+    const crimsonStripe = new THREE.Mesh(new THREE.BoxGeometry(0.166, 0.032, 0.18), crimsonMat);
+    crimsonStripe.position.set(0, -0.46, 0.02);
+    hipPivot.add(crimsonStripe);
+
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.048, 0.28), shoeSoleMat);
+    sole.position.set(0, -0.516, 0.038);
+    hipPivot.add(sole);
+
+    return hipPivot;
+  };
+
+  const leftLegPivot = buildLeg(-0.125);
+  const rightLegPivot = buildLeg(0.125);
+  bodyRoot.add(leftLegPivot, rightLegPivot);
+
+  // Torso (charcoal hoodie + crimson core chevron badge + rolled hood)
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.set(0, 0.54, 0);
+  bodyRoot.add(torsoPivot);
+
+  const hoodieBody = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.52, 14), hoodieMat);
+  hoodieBody.position.y = 0.26;
+  hoodieBody.scale.set(1.06, 1, 0.82);
+  hoodieBody.castShadow = !isSoftwareGl;
+  torsoPivot.add(hoodieBody);
+
+  const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), shoeUpperMat);
+  pocket.position.set(0, 0.14, 0.16);
+  torsoPivot.add(pocket);
+
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), crimsonMat);
+  crest.position.set(-0.08, 0.36, 0.19);
+  torsoPivot.add(crest);
+
+  const hoodCollar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.048, 10, 20), hoodieMat);
+  hoodCollar.rotation.x = Math.PI * 0.42;
+  hoodCollar.position.set(0, 0.52, -0.04);
+  torsoPivot.add(hoodCollar);
+
+  const hoodAccent = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.015, 8, 20), crimsonMat);
+  hoodAccent.rotation.x = Math.PI * 0.42;
+  hoodAccent.position.set(0, 0.525, -0.036);
+  torsoPivot.add(hoodAccent);
+
+  // Arms pivoted at shoulders
+  const leftArmPivot = new THREE.Group();
+  leftArmPivot.position.set(-0.265, 0.45, 0);
+  const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.38, 10), hoodieMat);
+  leftSleeve.position.y = -0.17;
+  leftSleeve.rotation.z = 0.1;
+  leftSleeve.castShadow = !isSoftwareGl;
+  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 12), skinMat);
+  leftHand.position.set(-0.02, -0.37, 0.02);
+  leftArmPivot.add(leftSleeve, leftHand);
+  torsoPivot.add(leftArmPivot);
+
+  const rightArmPivot = new THREE.Group();
+  rightArmPivot.position.set(0.265, 0.45, 0);
+  const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.38, 10), hoodieMat);
+  rightSleeve.position.y = -0.17;
+  rightSleeve.rotation.z = -0.1;
+  rightSleeve.castShadow = !isSoftwareGl;
+  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 12), skinMat);
+  rightHand.position.set(0.02, -0.37, 0.04);
+  rightArmPivot.add(rightSleeve, rightHand);
+
+  // Mini brushed aluminum laptop carried in right hand
+  const miniLaptop = new THREE.Group();
+  miniLaptop.position.set(-0.02, -0.35, 0.16);
+  miniLaptop.rotation.set(0.24, -0.25, 0.08);
+  const lpBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.16), laptopMat);
+  const lpLid = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.018), laptopMat);
+  lpLid.position.set(0, 0.075, -0.075);
+  lpLid.rotation.x = -0.28;
+  const lpGlow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.11, 0.008), screenGlowMat);
+  lpGlow.position.set(0, 0.075, -0.066);
+  lpGlow.rotation.x = -0.28;
+  miniLaptop.add(lpBase, lpLid, lpGlow);
+  rightArmPivot.add(miniLaptop);
+  torsoPivot.add(rightArmPivot);
+
+  // Head pivot with stylized proportions, hair tufts & sleek glasses
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.56, 0.01);
+  torsoPivot.add(headPivot);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.1, 10), skinMat);
+  neck.position.y = 0.03;
+  headPivot.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 18), skinMat);
+  head.position.y = 0.24;
+  head.scale.set(1.02, 0.98, 0.96);
+  head.castShadow = !isSoftwareGl;
+  headPivot.add(head);
+
+  // Stylized dark hair dome + front bangs
+  const hairCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.248, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairMat
+  );
+  hairCrown.position.set(0, 0.255, -0.015);
+  hairCrown.rotation.x = -0.18;
+  headPivot.add(hairCrown);
+
+  for (let t = -1; t <= 1; t += 1) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.16, 6), hairMat);
+    spike.position.set(t * 0.085, 0.43, 0.14 - Math.abs(t) * 0.02);
+    spike.rotation.set(0.95, 0, -t * 0.35);
+    headPivot.add(spike);
+  }
+
+  // Signature sleek developer glasses with crimson temple tips
+  const glassesGroup = new THREE.Group();
+  glassesGroup.position.set(0, 0.245, 0.22);
+  const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.072, 0.024), frameMat);
+  frameL.position.x = -0.072;
+  const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.072, 0.024), frameMat);
+  frameR.position.x = 0.072;
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.018, 0.02), crimsonMat);
+  const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.052, 0.028), lensMat);
+  lensL.position.x = -0.072;
+  const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.052, 0.028), lensMat);
+  lensR.position.x = 0.072;
+  glassesGroup.add(frameL, frameR, bridge, lensL, lensR);
+  headPivot.add(glassesGroup);
+
+  root.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.userData.isCharacter = true;
+    }
+  });
+
+  return {
+    root,
+    bodyRoot,
+    torsoPivot,
+    headPivot,
+    leftArmPivot,
+    rightArmPivot,
+    leftLegPivot,
+    rightLegPivot
+  };
 }
 
 function createDigitalStardustTrail(scene, monolithEntries, pixelRatio) {
@@ -734,11 +1032,186 @@ function createDigitalStardustTrail(scene, monolithEntries, pixelRatio) {
       pathMat.uniforms.uPixelRatio.value = dpr;
       trailMat.uniforms.uPixelRatio.value = dpr;
     },
+    setVisible(visible) {
+      group.visible = Boolean(visible);
+    },
     dispose() {
+      if (group.parent) {
+        group.parent.remove(group);
+      }
       pathGeo.dispose();
       pathMat.dispose();
       trailGeo.dispose();
       trailMat.dispose();
+    }
+  };
+}
+
+function createJourneyAudio() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) {
+    return {
+      isEnabled: () => false,
+      setEnabled: () => false,
+      playFocusCue: () => {},
+      playDrawerClose: () => {},
+      playHoverTick: () => {},
+      dispose: () => {}
+    };
+  }
+
+  // Ascending D-minor pentatonic scale matching the 7 staircase platforms
+  const SCALE_FREQS = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46];
+
+  let ctx = null;
+  let busInput = null;
+  let enabled = true;
+  let unlocked = false;
+  let lastHoverAt = 0;
+
+  const ensureContext = (allowCreate) => {
+    if (!enabled) return null;
+    if (!ctx) {
+      if (!allowCreate) return null;
+      try {
+        ctx = new AudioCtx();
+
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -20;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 3.5;
+        compressor.attack.value = 0.004;
+        compressor.release.value = 0.18;
+
+        const warmthFilter = ctx.createBiquadFilter();
+        warmthFilter.type = 'lowpass';
+        warmthFilter.frequency.value = 3200;
+        warmthFilter.Q.value = 0.55;
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.value = 0.8;
+
+        // Soft glass-obsidian ambient delay return
+        const delayNode = ctx.createDelay(0.5);
+        delayNode.delayTime.value = 0.135;
+
+        const echoFilter = ctx.createBiquadFilter();
+        echoFilter.type = 'lowpass';
+        echoFilter.frequency.value = 1750;
+
+        const fbGain = ctx.createGain();
+        fbGain.gain.value = 0.21;
+
+        const wetGain = ctx.createGain();
+        wetGain.gain.value = 0.25;
+
+        warmthFilter.connect(masterGain);
+        warmthFilter.connect(delayNode);
+        delayNode.connect(echoFilter);
+        echoFilter.connect(fbGain);
+        fbGain.connect(delayNode);
+        echoFilter.connect(wetGain);
+        wetGain.connect(masterGain);
+
+        masterGain.connect(compressor);
+        compressor.connect(ctx.destination);
+        busInput = warmthFilter;
+      } catch {
+        return null;
+      }
+    }
+
+    if (ctx.state === 'suspended') {
+      ctx
+        .resume()
+        .then(() => {
+          unlocked = true;
+        })
+        .catch(() => {});
+    } else if (ctx.state === 'running') {
+      unlocked = true;
+    }
+
+    return ctx;
+  };
+
+  const scheduleTone = (audioCtx, freq, startTime, duration, peakGain, type = 'sine', endFreq = null) => {
+    if (!busInput) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, startTime);
+    if (endFreq && endFreq > 0) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+    }
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.016);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(gain);
+    gain.connect(busInput);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+  };
+
+  return {
+    isEnabled: () => enabled,
+    setEnabled(nextEnabled) {
+      enabled = Boolean(nextEnabled);
+      if (enabled) {
+        ensureContext(true);
+      }
+      return enabled;
+    },
+    playFocusCue(milestoneIndex, withDrawerBloom = false) {
+      const audioCtx = ensureContext(true);
+      if (!audioCtx || !busInput) return;
+
+      const idx = Math.max(0, Math.min(SCALE_FREQS.length - 1, milestoneIndex | 0));
+      const rootFreq = SCALE_FREQS[idx];
+      const now = audioCtx.currentTime + 0.01;
+
+      // Primary pure resonant bell fundamental
+      scheduleTone(audioCtx, rootFreq, now, 0.72, 0.095, 'sine');
+      // Subtle lower-octave body warmth
+      scheduleTone(audioCtx, rootFreq * 0.5, now, 0.54, 0.032, 'triangle');
+      // Delayed crystalline fifth shimmer
+      scheduleTone(audioCtx, rootFreq * 1.5, now + 0.048, 0.48, 0.048, 'sine');
+
+      if (withDrawerBloom) {
+        // Airy glass-panel harmonic bloom as the detail drawer opens
+        scheduleTone(audioCtx, rootFreq * 2.0, now + 0.085, 0.58, 0.028, 'sine');
+        scheduleTone(audioCtx, rootFreq * 1.25, now + 0.03, 0.62, 0.022, 'triangle');
+      }
+    },
+    playDrawerClose() {
+      const audioCtx = ensureContext(false);
+      if (!audioCtx || !unlocked || !busInput) return;
+      const now = audioCtx.currentTime;
+      scheduleTone(audioCtx, 440.0, now, 0.22, 0.034, 'sine', 293.66);
+    },
+    playHoverTick(milestoneIndex) {
+      if (!unlocked || !enabled) return;
+      const perfNow = performance.now();
+      if (perfNow - lastHoverAt < 95) return;
+      lastHoverAt = perfNow;
+
+      const audioCtx = ensureContext(false);
+      if (!audioCtx || audioCtx.state !== 'running' || !busInput) return;
+
+      const idx = Math.max(0, Math.min(SCALE_FREQS.length - 1, milestoneIndex | 0));
+      const freq = SCALE_FREQS[idx] * 2.0;
+      const now = audioCtx.currentTime;
+      scheduleTone(audioCtx, freq, now, 0.085, 0.018, 'sine');
+    },
+    dispose() {
+      if (ctx && typeof ctx.close === 'function') {
+        ctx.close().catch(() => {});
+      }
+      ctx = null;
+      busInput = null;
+      unlocked = false;
     }
   };
 }
@@ -749,6 +1222,7 @@ function initJourney3D() {
   const hoverTag = document.getElementById('journey3dHoverTag');
   const hudEl = document.getElementById('journey3dHud');
   const dockToggleBtn = document.getElementById('journey3dDockToggle');
+  const audioToggleBtn = document.getElementById('journey3dAudioToggle');
   const prevBtn = document.getElementById('journey3dPrev');
   const nextBtn = document.getElementById('journey3dNext');
   const panSlider = document.getElementById('journey3dPanSlider');
@@ -758,8 +1232,9 @@ function initJourney3D() {
   const wheelZoomToggleBtn = document.getElementById('journey3dWheelZoomToggle');
   const viewButtons = [...document.querySelectorAll('.journey3d-view-btn')];
   const tourBtn = document.getElementById('journey3dTourBtn');
-  const stepButtons = [...document.querySelectorAll('.journey3d-step-btn')];
-  const fallbackCards = [...document.querySelectorAll('.journey3d-fallback-card')];
+  const stepsContainer = document.querySelector('.journey3d-steps');
+  const fallbackGridEl = document.querySelector('.journey3d-fallback-grid');
+  const eyebrowEl = document.querySelector('.journey3d-eyebrow');
 
   const drawerEl = document.getElementById('journey3dDrawer');
   const drawerCloseBtn = document.getElementById('journey3dDrawerClose');
@@ -776,36 +1251,104 @@ function initJourney3D() {
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const webglProbe = detectSoftwareWebGL();
+  const journeyAudio = createJourneyAudio();
 
+  const pendingBridge = window.__SA_PENDING_JOURNEY__ || {};
+  let currentMilestones = normalizeMilestoneList(pendingBridge.milestones);
   let activeIndex = -1; // -1 = full staircase overview
   let hoveredIndex = -1;
 
+  const escapeHtml = (str) =>
+    String(str)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+
+  const getStepButtons = () => [...document.querySelectorAll('.journey3d-step-btn')];
+  const getFallbackCards = () => [...document.querySelectorAll('.journey3d-fallback-card')];
+
+  const renderMilestoneHud = () => {
+    const totalStr = String(currentMilestones.length).padStart(2, '0');
+    if (eyebrowEl) {
+      const spans = eyebrowEl.querySelectorAll('span');
+      if (spans.length >= 3) {
+        spans[2].textContent = `${totalStr} Milestones`;
+      }
+    }
+    if (stepsContainer) {
+      stepsContainer.innerHTML = currentMilestones
+        .map(
+          (m, idx) => `
+          <button type="button" class="journey3d-step-btn${idx === activeIndex ? ' is-active' : ''}" data-milestone="${idx}" aria-pressed="${idx === activeIndex ? 'true' : 'false'}">
+            <span class="journey3d-step-num">${escapeHtml(m.num)}</span>
+            <span class="journey3d-step-label">${escapeHtml(m.title)}</span>
+          </button>`
+        )
+        .join('');
+    }
+    if (fallbackGridEl) {
+      fallbackGridEl.innerHTML = currentMilestones
+        .map(
+          (m, idx) => `
+          <button type="button" class="journey3d-fallback-card${idx === activeIndex ? ' is-active' : ''}" data-milestone="${idx}" role="listitem">
+            <span class="journey3d-fallback-num">${escapeHtml(m.num)}</span>
+            <span class="journey3d-fallback-title">${escapeHtml(m.title)}</span>
+            <span class="journey3d-fallback-desc">${escapeHtml(m.shortDesc || m.summary)}</span>
+          </button>`
+        )
+        .join('');
+    }
+  };
+
+  const syncAudioToggle = () => {
+    if (!audioToggleBtn) return;
+    const isOn = journeyAudio.isEnabled();
+    audioToggleBtn.classList.toggle('is-active', isOn);
+    audioToggleBtn.classList.toggle('is-muted', !isOn);
+    audioToggleBtn.setAttribute('aria-pressed', String(isOn));
+    audioToggleBtn.setAttribute('aria-label', isOn ? 'Mute journey audio cues' : 'Enable journey audio cues');
+  };
+
+  if (audioToggleBtn) {
+    syncAudioToggle();
+    audioToggleBtn.addEventListener('click', () => {
+      const nextState = journeyAudio.setEnabled(!journeyAudio.isEnabled());
+      syncAudioToggle();
+      if (nextState) {
+        journeyAudio.playFocusCue(activeIndex >= 0 ? activeIndex : 4, false);
+      }
+    });
+  }
+
   const syncStepButtons = (idx) => {
-    stepButtons.forEach((btn, i) => {
+    getStepButtons().forEach((btn, i) => {
       const isAct = i === idx;
       btn.classList.toggle('is-active', isAct);
       btn.setAttribute('aria-pressed', String(isAct));
     });
-    fallbackCards.forEach((card, i) => {
+    getFallbackCards().forEach((card, i) => {
       card.classList.toggle('is-active', i === idx);
     });
   };
 
   const openMilestoneDrawer = (idx) => {
-    const m = MILESTONES[idx];
+    const m = currentMilestones[idx];
     if (!m || !drawerEl) return;
 
-    if (drawerIdxEl) drawerIdxEl.textContent = `Milestone ${m.num} / 07`;
+    const totalStr = String(currentMilestones.length).padStart(2, '0');
+    if (drawerIdxEl) drawerIdxEl.textContent = `Milestone ${m.num} / ${totalStr}`;
     if (drawerTitleEl) drawerTitleEl.textContent = m.title;
     if (drawerSubEl) drawerSubEl.textContent = m.subtitle;
     if (drawerSummaryEl) drawerSummaryEl.textContent = m.summary;
     if (drawerHighlightsEl) {
       drawerHighlightsEl.innerHTML = m.highlights
-        .map((line) => `<li class="journey3d-drawer__highlight">${line}</li>`)
+        .map((line) => `<li class="journey3d-drawer__highlight">${escapeHtml(line)}</li>`)
         .join('');
     }
     if (drawerMetaEl) {
-      drawerMetaEl.innerHTML = m.tags.map((t) => `<span>${t}</span>`).join('');
+      drawerMetaEl.innerHTML = m.tags.map((t) => `<span>${escapeHtml(t)}</span>`).join('');
     }
     if (drawerJumpEl) {
       drawerJumpEl.setAttribute('href', m.sectionHref);
@@ -816,10 +1359,14 @@ function initJourney3D() {
     drawerEl.setAttribute('aria-hidden', 'false');
   };
 
-  const closeMilestoneDrawer = () => {
+  const closeMilestoneDrawer = (playCue = false) => {
     if (!drawerEl) return;
+    const wasOpen = drawerEl.classList.contains('is-open');
     drawerEl.classList.remove('is-open');
     drawerEl.setAttribute('aria-hidden', 'true');
+    if (playCue && wasOpen) {
+      journeyAudio.playDrawerClose();
+    }
   };
 
   if (dockToggleBtn && hudEl) {
@@ -832,21 +1379,50 @@ function initJourney3D() {
 
   const activateFallback = () => {
     stageEl.classList.add('is-fallback');
-    fallbackCards.forEach((card, idx) => {
-      card.addEventListener('click', () => {
+    renderMilestoneHud();
+    if (fallbackGridEl) {
+      fallbackGridEl.addEventListener('click', (e) => {
+        const card = e.target.closest('.journey3d-fallback-card');
+        if (!card) return;
+        const idx = Number.parseInt(card.dataset.milestone || '-1', 10);
+        if (Number.isNaN(idx) || idx < 0 || idx >= currentMilestones.length) return;
+        const wasOpen = drawerEl ? drawerEl.classList.contains('is-open') : false;
         activeIndex = idx;
         syncStepButtons(idx);
         openMilestoneDrawer(idx);
+        journeyAudio.playFocusCue(idx, !wasOpen);
       });
-    });
-    if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeMilestoneDrawer);
+    }
+    if (drawerCloseBtn) {
+      drawerCloseBtn.addEventListener('click', () => closeMilestoneDrawer(true));
+    }
     if (drawerNextEl) {
       drawerNextEl.addEventListener('click', () => {
-        const next = (activeIndex + 1) % MILESTONES.length;
+        if (!currentMilestones.length) return;
+        const wasOpen = drawerEl ? drawerEl.classList.contains('is-open') : false;
+        const next = (activeIndex + 1) % currentMilestones.length;
         activeIndex = next;
         syncStepButtons(next);
         openMilestoneDrawer(next);
+        journeyAudio.playFocusCue(next, !wasOpen);
       });
+    }
+    window.__SA_JOURNEY3D__ = {
+      setMilestones(list) {
+        currentMilestones = normalizeMilestoneList(list);
+        activeIndex = -1;
+        renderMilestoneHud();
+        closeMilestoneDrawer(false);
+      },
+      setSettings(anim) {
+        if (anim && typeof anim.journeyAudioCues === 'boolean') {
+          journeyAudio.setEnabled(anim.journeyAudioCues);
+          syncAudioToggle();
+        }
+      }
+    };
+    if (pendingBridge.settings) {
+      window.__SA_JOURNEY3D__.setSettings(pendingBridge.settings);
     }
   };
 
@@ -1110,18 +1686,112 @@ function initJourney3D() {
 
   const monoW = 2.65;
   const monoD = 2.35;
-  const stepCount = MILESTONES.length;
+  let stardustTrail = null;
+  let stardustEnabled = true;
+  let charMotionEnabled = !prefersReducedMotion;
+  const contactTex = createContactShadowTexture();
+  const devCharacter = createDeveloperCharacter(contactTex, isSoftwareGl);
+  scene.add(devCharacter.root);
+  let charStepFloat = 0;
+  let charWalkPhase = 0;
+  let charLandingSquash = 0;
+  let prevTargetStep = 0;
 
-  for (let i = 0; i < stepCount; i += 1) {
-    const milestone = MILESTONES[i];
-    const progress = i / (stepCount - 1);
+  const disposeObjectTree = (root) => {
+    root.traverse((obj) => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (m && m !== bodyMat && m !== topCapMat && m !== shelfMat && m !== stairTreadMat && m !== stairGlowMat) {
+            if (m.map && m.map !== contactTex && typeof m.map.dispose === 'function') m.map.dispose();
+            if (typeof m.dispose === 'function') m.dispose();
+          }
+        });
+      }
+    });
+    while (root.children.length > 0) {
+      root.remove(root.children[0]);
+    }
+  };
 
-    const monoH = 1.75 + i * 0.78;
-    const posX = -9.6 + i * 3.2;
-    const posZ = 2.85 - i * 0.95;
+  const sampleStaircaseWalkPos = (stepFloat, outVec) => {
+    const count = monolithEntries.length;
+    if (!count) return outVec.set(0, 1.8, 0);
+    const clamped = THREE.MathUtils.clamp(stepFloat, 0, count - 1);
+    const i0 = Math.min(count - 1, Math.floor(clamped));
+    const i1 = Math.min(count - 1, i0 + 1);
+    const frac = clamped - i0;
+
+    const e0 = monolithEntries[i0];
+    const e1 = monolithEntries[i1];
+    // Stand neatly on top front-left deck of each monolith so character never clips floating icon
+    const deckX0 = e0.unit.position.x - 0.68;
+    const deckY0 = e0.monoH + 0.08;
+    const deckZ0 = e0.unit.position.z + 0.42;
+
+    if (i0 === i1 || frac < 0.001) {
+      return outVec.set(deckX0, deckY0, deckZ0);
+    }
+
+    const deckX1 = e1.unit.position.x - 0.68;
+    const deckY1 = e1.monoH + 0.08;
+    const deckZ1 = e1.unit.position.z + 0.42;
+
+    // Smooth parabolic hop across intermediate stair treads
+    const smoothFrac = THREE.MathUtils.smoothstep(frac, 0, 1);
+    const treadSubHops = Math.abs(Math.sin(frac * Math.PI * 3)) * 0.14;
+    const bridgeLift = Math.sin(frac * Math.PI) * 0.18;
+
+    outVec.set(
+      THREE.MathUtils.lerp(deckX0, deckX1, smoothFrac),
+      THREE.MathUtils.lerp(deckY0, deckY1, smoothFrac) + treadSubHops + bridgeLift,
+      THREE.MathUtils.lerp(deckZ0, deckZ1, smoothFrac)
+    );
+    return outVec;
+  };
+
+  const rebuildStaircase = () => {
+    disposeObjectTree(staircaseGroup);
+    monolithEntries.length = 0;
+    clickableMeshes.length = 0;
+    if (stardustTrail) {
+      stardustTrail.dispose();
+      stardustTrail = null;
+    }
+
+    const stepCount = currentMilestones.length;
+    const denom = Math.max(1, stepCount - 1);
+    const halfSpan = (stepCount - 1) / 2;
+
+    for (let i = 0; i < stepCount; i += 1) {
+      const milestone = currentMilestones[i];
+      const progress = i / denom;
+
+      const monoH = 1.75 + i * 0.78;
+      const posX = (i - halfSpan) * 3.2;
+      const posZ = (halfSpan - i) * 0.95;
 
     const unit = new THREE.Group();
     unit.position.set(posX, 0, posZ);
+
+    // Soft radial contact shadow under each monolith pillar
+    if (contactTex) {
+      const monoShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(monoW * 1.45, monoD * 1.45),
+        new THREE.MeshBasicMaterial({
+          map: contactTex,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false
+        })
+      );
+      monoShadow.rotation.x = -Math.PI / 2;
+      monoShadow.position.y = 0.008;
+      unit.add(monoShadow);
+    }
 
     // Main charcoal monolith pillar
     const pillarGeo = new THREE.BoxGeometry(monoW, monoH, monoD);
@@ -1226,8 +1896,8 @@ function initJourney3D() {
     // Connecting ascending stair flight to next monolith
     if (i < stepCount - 1) {
       const nextH = 1.75 + (i + 1) * 0.78;
-      const nextX = -9.6 + (i + 1) * 3.2;
-      const nextZ = 2.85 - (i + 1) * 0.95;
+      const nextX = (i + 1 - halfSpan) * 3.2;
+      const nextZ = (halfSpan - (i + 1)) * 0.95;
 
       const startPt = new THREE.Vector3(posX + monoW / 2 - 0.06, monoH, posZ);
       const endPt = new THREE.Vector3(nextX - monoW / 2 + 0.06, nextH, nextZ);
@@ -1279,11 +1949,19 @@ function initJourney3D() {
     });
   }
 
-  const stardustTrail = createDigitalStardustTrail(
-    scene,
-    monolithEntries,
-    maxDpr
-  );
+    stardustTrail = createDigitalStardustTrail(
+      scene,
+      monolithEntries,
+      maxDpr
+    );
+    stardustTrail.setVisible(stardustEnabled);
+    clickableMeshes.push(devCharacter.root);
+    charStepFloat = activeIndex >= 0 ? activeIndex : 0;
+    sampleStaircaseWalkPos(charStepFloat, devCharacter.root.position);
+    renderMilestoneHud();
+  };
+
+  rebuildStaircase();
 
   /* ===== FOCUS, SIDE-SCROLL, ZOOM & DYNAMIC VIEW CONTROLS ===== */
   const applyZoom = (factorMultiplier) => {
@@ -1370,16 +2048,18 @@ function initJourney3D() {
     tourActive = false;
     syncViewButtons(activeView);
 
-    if (idx < 0 || idx >= MILESTONES.length) {
+    if (idx < 0 || idx >= currentMilestones.length) {
       activeIndex = -1;
       syncStepButtons(-1);
-      closeMilestoneDrawer();
+      closeMilestoneDrawer(true);
       needsCameraGlide = true;
       return;
     }
 
+    const wasDrawerOpen = drawerEl ? drawerEl.classList.contains('is-open') : false;
+
     activeIndex = idx;
-    panProgress = idx / (MILESTONES.length - 1);
+    panProgress = currentMilestones.length > 1 ? idx / (currentMilestones.length - 1) : 0.5;
     zoomFactor = 1.0;
     syncZoomReadout();
     syncPanSlider();
@@ -1388,6 +2068,7 @@ function initJourney3D() {
     if (openDrawer) {
       openMilestoneDrawer(idx);
     }
+    journeyAudio.playFocusCue(idx, openDrawer && !wasDrawerOpen);
 
     if (prefersReducedMotion) {
       const focused = monolithEntries[idx];
@@ -1399,20 +2080,29 @@ function initJourney3D() {
     }
   };
 
-  stepButtons.forEach((btn, idx) => {
-    btn.addEventListener('click', () => selectMilestone(idx, true));
-  });
+  if (stepsContainer) {
+    stepsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('.journey3d-step-btn');
+      if (!btn) return;
+      const idx = Number.parseInt(btn.dataset.milestone || '-1', 10);
+      if (!Number.isNaN(idx) && idx >= 0) {
+        selectMilestone(idx, true);
+      }
+    });
+  }
 
   if (prevBtn) {
     prevBtn.addEventListener('click', () => {
-      const next = activeIndex <= 0 ? MILESTONES.length - 1 : activeIndex - 1;
+      if (!currentMilestones.length) return;
+      const next = activeIndex <= 0 ? currentMilestones.length - 1 : activeIndex - 1;
       selectMilestone(next, true);
     });
   }
 
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
-      const next = activeIndex >= MILESTONES.length - 1 || activeIndex < 0 ? 0 : activeIndex + 1;
+      if (!currentMilestones.length) return;
+      const next = activeIndex >= currentMilestones.length - 1 || activeIndex < 0 ? 0 : activeIndex + 1;
       selectMilestone(next, true);
     });
   }
@@ -1454,7 +2144,7 @@ function initJourney3D() {
 
   if (drawerCloseBtn) {
     drawerCloseBtn.addEventListener('click', () => {
-      closeMilestoneDrawer();
+      closeMilestoneDrawer(true);
       activeIndex = -1;
       syncStepButtons(-1);
       tourActive = !prefersReducedMotion;
@@ -1465,7 +2155,8 @@ function initJourney3D() {
 
   if (drawerNextEl) {
     drawerNextEl.addEventListener('click', () => {
-      const next = (Math.max(0, activeIndex) + 1) % MILESTONES.length;
+      if (!currentMilestones.length) return;
+      const next = (Math.max(0, activeIndex) + 1) % currentMilestones.length;
       selectMilestone(next, true);
     });
   }
@@ -1526,25 +2217,35 @@ function initJourney3D() {
 
     updatePointerNdc(e.clientX, e.clientY);
     raycaster.setFromCamera(_pointerNdc, camera);
-    const hits = raycaster.intersectObjects(clickableMeshes, false);
+    const hits = raycaster.intersectObjects(clickableMeshes, true);
 
-    if (hits.length > 0 && typeof hits[0].object.userData.milestoneIdx === 'number') {
-      const idx = hits[0].object.userData.milestoneIdx;
-      hoveredIndex = idx;
-      renderer.domElement.style.cursor = 'pointer';
+    if (hits.length > 0) {
+      const hitObj = hits[0].object;
+      const idx = hitObj.userData.isCharacter
+        ? Math.max(0, Math.min(currentMilestones.length - 1, Math.round(charStepFloat)))
+        : typeof hitObj.userData.milestoneIdx === 'number'
+          ? hitObj.userData.milestoneIdx
+          : -1;
+      if (idx >= 0 && monolithEntries[idx]) {
+        if (hoveredIndex !== idx) {
+          journeyAudio.playHoverTick(idx);
+        }
+        hoveredIndex = idx;
+        renderer.domElement.style.cursor = 'pointer';
 
-      if (hoverTag) {
-        const entry = monolithEntries[idx];
-        _projVec.set(entry.unit.position.x, entry.iconBaseY + 0.95, entry.unit.position.z);
-        _projVec.project(camera);
-        const w = canvasWrap.clientWidth;
-        const h = canvasWrap.clientHeight;
-        const sx = (_projVec.x * 0.5 + 0.5) * w;
-        const sy = (-_projVec.y * 0.5 + 0.5) * h;
-        hoverTag.textContent = `${entry.milestone.num} · ${entry.milestone.title}`;
-        hoverTag.style.left = `${Math.max(70, Math.min(w - 70, sx))}px`;
-        hoverTag.style.top = `${Math.max(46, Math.min(h - 90, sy))}px`;
-        hoverTag.classList.add('is-visible');
+        if (hoverTag) {
+          const entry = monolithEntries[idx];
+          _projVec.set(entry.unit.position.x, entry.iconBaseY + 0.95, entry.unit.position.z);
+          _projVec.project(camera);
+          const w = canvasWrap.clientWidth;
+          const h = canvasWrap.clientHeight;
+          const sx = (_projVec.x * 0.5 + 0.5) * w;
+          const sy = (-_projVec.y * 0.5 + 0.5) * h;
+          hoverTag.textContent = `${entry.milestone.num} · ${entry.milestone.title}`;
+          hoverTag.style.left = `${Math.max(70, Math.min(w - 70, sx))}px`;
+          hoverTag.style.top = `${Math.max(46, Math.min(h - 90, sy))}px`;
+          hoverTag.classList.add('is-visible');
+        }
       }
     } else {
       hoveredIndex = -1;
@@ -1565,9 +2266,17 @@ function initJourney3D() {
 
     updatePointerNdc(e.clientX, e.clientY);
     raycaster.setFromCamera(_pointerNdc, camera);
-    const hits = raycaster.intersectObjects(clickableMeshes, false);
-    if (hits.length > 0 && typeof hits[0].object.userData.milestoneIdx === 'number') {
-      selectMilestone(hits[0].object.userData.milestoneIdx, true);
+    const hits = raycaster.intersectObjects(clickableMeshes, true);
+    if (hits.length > 0) {
+      const hitObj = hits[0].object;
+      const idx = hitObj.userData.isCharacter
+        ? Math.max(0, Math.min(currentMilestones.length - 1, Math.round(charStepFloat)))
+        : typeof hitObj.userData.milestoneIdx === 'number'
+          ? hitObj.userData.milestoneIdx
+          : -1;
+      if (idx >= 0) {
+        selectMilestone(idx, true);
+      }
     }
   });
 
@@ -1575,15 +2284,15 @@ function initJourney3D() {
   stageEl.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') {
       e.preventDefault();
-      if (activeIndex >= 0) {
-        selectMilestone((activeIndex + 1) % MILESTONES.length, true);
+      if (activeIndex >= 0 && currentMilestones.length) {
+        selectMilestone((activeIndex + 1) % currentMilestones.length, true);
       } else {
         applyPanProgress(panProgress + 0.12);
       }
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      if (activeIndex >= 0) {
-        selectMilestone(activeIndex <= 0 ? MILESTONES.length - 1 : activeIndex - 1, true);
+      if (activeIndex >= 0 && currentMilestones.length) {
+        selectMilestone(activeIndex <= 0 ? currentMilestones.length - 1 : activeIndex - 1, true);
       } else {
         applyPanProgress(panProgress - 0.12);
       }
@@ -1594,7 +2303,7 @@ function initJourney3D() {
       e.preventDefault();
       applyZoom(1 / 1.16);
     } else if (e.key === 'Escape') {
-      closeMilestoneDrawer();
+      closeMilestoneDrawer(true);
       activeIndex = -1;
       syncStepButtons(-1);
       tourActive = !prefersReducedMotion;
@@ -1611,9 +2320,9 @@ function initJourney3D() {
     const vh = window.innerHeight || 800;
     const raw = (vh - rect.top) / (vh + rect.height);
     scrollProgress = THREE.MathUtils.clamp(raw, 0, 1);
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion && stardustTrail) {
       const staticProg = activeIndex >= 0
-        ? activeIndex / (MILESTONES.length - 1)
+        ? activeIndex / Math.max(1, currentMilestones.length - 1)
         : THREE.MathUtils.clamp(panProgress + (scrollProgress - 0.5) * 0.16, 0, 1);
       stardustTrail.setStaticProgress(staticProg);
     }
@@ -1814,15 +2523,110 @@ function initJourney3D() {
     }
 
     const trailTarget = activeIndex >= 0
-      ? activeIndex / (MILESTONES.length - 1)
+      ? activeIndex / Math.max(1, currentMilestones.length - 1)
       : THREE.MathUtils.clamp(panProgress + (scrollProgress - 0.5) * 0.18, 0, 1);
     const scrollDelta = scrollProgress - lastTrailScroll;
     lastTrailScroll = scrollProgress;
 
-    if (prefersReducedMotion) {
-      stardustTrail.setStaticProgress(trailTarget);
+    // Stylized 3D Developer Character step-by-step staircase climbing & idle animation
+    const maxStepIdx = Math.max(0, monolithEntries.length - 1);
+    const targetStepFloat = activeIndex >= 0
+      ? THREE.MathUtils.clamp(activeIndex, 0, maxStepIdx)
+      : trailTarget * maxStepIdx;
+
+    if (prefersReducedMotion || !charMotionEnabled) {
+      charStepFloat = targetStepFloat;
+      sampleStaircaseWalkPos(charStepFloat, devCharacter.root.position);
+      devCharacter.root.rotation.y = 0.2;
+      devCharacter.bodyRoot.scale.set(1, 1, 1);
+      devCharacter.bodyRoot.position.y = 0;
+      devCharacter.leftLegPivot.rotation.x = 0;
+      devCharacter.rightLegPivot.rotation.x = 0;
+      devCharacter.leftArmPivot.rotation.x = 0;
+      devCharacter.rightArmPivot.rotation.x = -0.35;
+      devCharacter.torsoPivot.rotation.x = 0;
+      devCharacter.headPivot.rotation.set(0, 0, 0);
     } else {
-      stardustTrail.update(dt, elapsed, trailTarget, scrollDelta);
+      const stepDiff = targetStepFloat - charStepFloat;
+      const absDiff = Math.abs(stepDiff);
+      const isWalking = absDiff > 0.015;
+
+      if (activeIndex >= 0 && activeIndex !== prevTargetStep) {
+        prevTargetStep = activeIndex;
+      }
+
+      if (isWalking) {
+        const climbSpeed = activeIndex >= 0 ? Math.min(3.4, Math.max(1.85, absDiff * 2.2)) : 2.8;
+        const deltaStep = Math.sign(stepDiff) * Math.min(absDiff, climbSpeed * dt);
+        charStepFloat += deltaStep;
+        charWalkPhase += Math.abs(deltaStep) * 10.5;
+        if (Math.abs(targetStepFloat - charStepFloat) <= 0.02) {
+          charLandingSquash = 0.14;
+        }
+      } else {
+        charStepFloat = THREE.MathUtils.damp(charStepFloat, targetStepFloat, 10, dt);
+      }
+
+      sampleStaircaseWalkPos(charStepFloat, _charPos);
+      devCharacter.root.position.copy(_charPos);
+
+      // Crimson under-light gently tracks developer character's progression
+      crimsonPool.position.x = THREE.MathUtils.damp(crimsonPool.position.x, _charPos.x, 3.2, dt);
+      crimsonPool.position.y = THREE.MathUtils.damp(crimsonPool.position.y, _charPos.y + 0.6, 3.2, dt);
+
+      // Face climbing direction while moving, smoothly turn toward audience on idle
+      let desiredYaw = 0.22;
+      if (isWalking) {
+        const lookAhead = THREE.MathUtils.clamp(charStepFloat + Math.sign(stepDiff) * 0.08, 0, maxStepIdx);
+        sampleStaircaseWalkPos(lookAhead, _charNextPos);
+        const dx = _charNextPos.x - _charPos.x;
+        const dz = _charNextPos.z - _charPos.z;
+        if (dx * dx + dz * dz > 0.0001) {
+          desiredYaw = Math.atan2(dx, dz);
+        }
+      }
+
+      // Shortest-angle yaw damping
+      let yawDelta = desiredYaw - devCharacter.root.rotation.y;
+      while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+      while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+      devCharacter.root.rotation.y += yawDelta * Math.min(1, dt * (isWalking ? 10 : 5.5));
+
+      // Gait limbs + subtle landing squash + idle breathing
+      charLandingSquash = THREE.MathUtils.damp(charLandingSquash, 0, 12, dt);
+      const stride = isWalking ? Math.sin(charWalkPhase) * 0.62 : 0;
+      const bounce = isWalking ? Math.abs(Math.cos(charWalkPhase)) * 0.045 : Math.sin(elapsed * 2.3) * 0.014;
+
+      devCharacter.leftLegPivot.rotation.x = THREE.MathUtils.damp(devCharacter.leftLegPivot.rotation.x, stride, 14, dt);
+      devCharacter.rightLegPivot.rotation.x = THREE.MathUtils.damp(devCharacter.rightLegPivot.rotation.x, -stride, 14, dt);
+      devCharacter.leftArmPivot.rotation.x = THREE.MathUtils.damp(devCharacter.leftArmPivot.rotation.x, -stride * 0.78, 14, dt);
+      devCharacter.rightArmPivot.rotation.x = THREE.MathUtils.damp(
+        devCharacter.rightArmPivot.rotation.x,
+        isWalking ? stride * 0.55 - 0.25 : -0.38 + Math.sin(elapsed * 2.3) * 0.04,
+        12,
+        dt
+      );
+      devCharacter.torsoPivot.rotation.x = THREE.MathUtils.damp(
+        devCharacter.torsoPivot.rotation.x,
+        isWalking ? 0.14 : Math.sin(elapsed * 1.8) * 0.025,
+        10,
+        dt
+      );
+      devCharacter.headPivot.rotation.y = isWalking ? 0 : Math.sin(elapsed * 1.1) * 0.14;
+      devCharacter.headPivot.rotation.x = isWalking ? -0.06 : Math.sin(elapsed * 2.0) * 0.035;
+
+      const sy = 1 - charLandingSquash;
+      const sxz = 1 + charLandingSquash * 0.55;
+      devCharacter.bodyRoot.scale.set(sxz, sy, sxz);
+      devCharacter.bodyRoot.position.y = bounce;
+    }
+
+    if (stardustTrail && stardustEnabled) {
+      if (prefersReducedMotion) {
+        stardustTrail.setStaticProgress(trailTarget);
+      } else {
+        stardustTrail.update(dt, elapsed, trailTarget, scrollDelta);
+      }
     }
 
     controls.update();
@@ -1835,6 +2639,41 @@ function initJourney3D() {
     } else {
       rafId = window.requestAnimationFrame(animate);
     }
+  }
+
+  window.__SA_JOURNEY3D__ = {
+    setMilestones(list) {
+      currentMilestones = normalizeMilestoneList(list);
+      if (activeIndex >= currentMilestones.length) {
+        activeIndex = -1;
+        closeMilestoneDrawer(false);
+      }
+      hoveredIndex = -1;
+      rebuildStaircase();
+      if (activeIndex >= 0 && drawerEl && drawerEl.classList.contains('is-open')) {
+        openMilestoneDrawer(activeIndex);
+      }
+    },
+    setSettings(anim) {
+      if (!anim) return;
+      stardustEnabled = anim.stardustTrail !== false && anim.particleField !== false;
+      charMotionEnabled = anim.characterMotion !== false;
+      if (stardustTrail) {
+        stardustTrail.setVisible(stardustEnabled);
+      }
+      if (typeof anim.journeyAudioCues === 'boolean') {
+        journeyAudio.setEnabled(anim.journeyAudioCues);
+        syncAudioToggle();
+      }
+      if (typeof anim.journeyAutoTour === 'boolean' && !prefersReducedMotion) {
+        tourActive = anim.journeyAutoTour && activeIndex < 0;
+        syncViewButtons(activeView);
+      }
+    }
+  };
+
+  if (pendingBridge.settings) {
+    window.__SA_JOURNEY3D__.setSettings(pendingBridge.settings);
   }
 
   rafId = window.requestAnimationFrame(animate);

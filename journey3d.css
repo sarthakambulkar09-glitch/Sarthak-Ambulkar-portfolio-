@@ -289,6 +289,41 @@
   flex-shrink: 0;
 }
 
+.journey3d-ctrl-btn--audio.is-active {
+  background: #25262e;
+  border-color: rgba(184, 196, 209, 0.36);
+  color: var(--white);
+}
+
+.journey3d-ctrl-btn--audio.is-active:hover {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.journey3d-ctrl-btn--audio.is-muted {
+  background: #1a1a1f;
+  border-color: rgba(184, 196, 209, 0.14);
+  color: var(--graphite);
+}
+
+.journey3d-ctrl-btn--audio .journey3d-audio-mute {
+  display: none;
+}
+
+.journey3d-ctrl-btn--audio.is-muted .journey3d-audio-wave {
+  display: none;
+}
+
+.journey3d-ctrl-btn--audio.is-muted .journey3d-audio-mute {
+  display: block;
+}
+
+@media (max-width: 680px) {
+  .journey3d-audio-label {
+    display: none;
+  }
+}
+
 /* Second HUD strip: Side-Scroll Scrubber + Zoom Controls + 3D Dynamic View Presets */
 .journey3d-dock-bar2 {
   display: flex;

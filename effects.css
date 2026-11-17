@@ -1,12 +1,55 @@
 /* ==========================================================
-   EXTRA EFFECTS — scroll animation, typography, flexbox
+   EXTRA EFFECTS — scroll animation, parallax, 3D cards, transitions
    Loaded after style.css. Driven by effects.js.
-   All motion is disabled under prefers-reduced-motion.
+   All motion is disabled under prefers-reduced-motion or cms-no-anim.
    ========================================================== */
 
-/* ---------- 1. Staggered reveal (uses --fx-i set by JS) ---------- */
+/* ---------- 1. Staggered & directional scroll-triggered reveals ---------- */
 .reveal {
-  transition-delay: calc(var(--fx-i, 0) * 90ms);
+  transition:
+    opacity 0.72s var(--ease-out),
+    transform 0.72s var(--ease-out),
+    filter 0.65s var(--ease-out);
+  transition-delay: calc(var(--fx-i, 0) * 85ms);
+}
+
+.reveal[data-reveal="slide-down"] {
+  transform: translate3d(0, -24px, 0);
+}
+
+.reveal[data-reveal="slide-left"] {
+  transform: translate3d(-32px, 0, 0);
+}
+
+.reveal[data-reveal="slide-right"] {
+  transform: translate3d(32px, 0, 0);
+}
+
+.reveal[data-reveal="scale-in"] {
+  transform: scale(0.93) translate3d(0, 14px, 0);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Smooth image curtain reveal on cards & polaroids */
+.fx-img-reveal {
+  clip-path: inset(0 0 18% 0 round 2px);
+  opacity: 0.45;
+  transform: scale(1.06);
+  transition:
+    clip-path 0.85s var(--ease-out),
+    opacity 0.7s var(--ease-out),
+    transform 0.85s var(--ease-out);
+}
+
+.is-visible .fx-img-reveal,
+.fx-img-reveal.is-visible {
+  clip-path: inset(0 0 0% 0 round 2px);
+  opacity: 1;
+  transform: scale(1);
 }
 
 /* ---------- 2. Split-text headings: words slide up from a mask ---------- */
@@ -24,10 +67,10 @@
 
 .fx-word__inner {
   display: inline-block;
-  transform: translateY(110%) rotate(4deg);
+  transform: translateY(110%) rotate(3.5deg);
   transform-origin: left bottom;
-  transition: transform 0.9s var(--ease-out);
-  transition-delay: calc(var(--w, 0) * 70ms);
+  transition: transform 0.85s var(--ease-out);
+  transition-delay: calc(var(--w, 0) * 65ms);
   will-change: transform;
 }
 
@@ -35,15 +78,15 @@
   transform: translateY(0) rotate(0);
 }
 
-/* Section headings: tracking tightens as they scroll into place */
+/* Section headings: tracking tightens smoothly as they scroll into place */
 .section-heading,
 .journey3d-heading {
-  letter-spacing: calc(0.06em - var(--fx-p, 1) * 0.06em);
+  letter-spacing: calc(0.055em - var(--fx-p, 1) * 0.035em);
 }
 
 /* ---------- 3. Scroll-scrubbed text: words fill in as you scroll ---------- */
 .fx-scrub .fx-scrub__word {
-  opacity: 0.22;
+  opacity: 0.24;
   transition: opacity 0.25s linear, color 0.25s linear;
 }
 
@@ -102,11 +145,11 @@
   }
 
   .pillars-grid:hover .pillar-card {
-    flex-grow: 0.7;
+    flex-grow: 0.72;
   }
 
   .pillars-grid .pillar-card:hover {
-    flex-grow: 1.9;
+    flex-grow: 1.85;
   }
 }
 
@@ -119,49 +162,67 @@
 
 .tech-badge {
   flex: 0 1 auto;
-  transition: flex-grow 0.4s var(--ease-out), transform 0.3s var(--ease-out), box-shadow 0.3s ease;
+  transition: flex-grow 0.4s var(--ease-out), transform 0.3s var(--ease-out), box-shadow 0.3s ease, border-color 0.25s ease;
 }
 
 .hero-tech-list:hover .tech-badge {
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 .hero-tech-list .tech-badge:hover {
-  flex-grow: 1;
+  flex-grow: 0.35;
   opacity: 1;
-  transform: translateY(-4px) rotate(-1.5deg);
+  transform: translateY(-4px) rotate(-1.2deg);
   box-shadow: 0 10px 22px -8px rgba(237, 23, 31, 0.45);
 }
 
-/* ---------- 8. Flexbox: skill chips grow on hover, neighbours shrink ---------- */
-.skill-items {
-  display: flex;
-  flex-wrap: wrap;
-}
-
+/* ---------- 8. Skill chips lift cleanly on hover ---------- */
 .skill-items > * {
-  transition: transform 0.3s var(--ease-out), box-shadow 0.3s ease;
+  transition: transform 0.28s var(--ease-out), box-shadow 0.28s ease, border-color 0.25s ease;
 }
 
 .skill-items > *:hover {
-  transform: translateY(-3px) scale(1.04);
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 8px 18px -6px rgba(237, 23, 31, 0.22);
 }
 
-/* ---------- 9. 3D tilt + glare on project cards ---------- */
+/* ---------- 9. Interactive 3D Project Cards (tilt, crimson glow, image zoom, tag pulse) ---------- */
 .project-card {
+  position: relative;
   transform-style: preserve-3d;
   will-change: transform;
-}
-
-.project-card.is-tilting {
-  transition: transform 0.08s linear, opacity 0.65s var(--ease-out), box-shadow 0.22s ease;
+  cursor: pointer;
 }
 
 .project-card.is-visible {
   transform:
-    perspective(900px)
+    perspective(980px)
     rotateX(var(--tilt-x, 0deg))
-    rotateY(var(--tilt-y, 0deg));
+    rotateY(var(--tilt-y, 0deg))
+    translate3d(0, var(--card-lift, 0px), var(--card-z, 0px));
+  transition:
+    transform 0.38s var(--ease-out),
+    opacity 0.7s var(--ease-out),
+    border-color 0.28s ease,
+    box-shadow 0.32s ease;
+}
+
+.project-card.is-tilting {
+  transition:
+    transform 0.08s linear,
+    opacity 0.7s var(--ease-out),
+    border-color 0.22s ease,
+    box-shadow 0.25s ease;
+  --card-lift: -6px;
+  --card-z: 10px;
+}
+
+.project-card:hover {
+  border-color: var(--red);
+  box-shadow:
+    0 24px 50px -14px rgba(21, 21, 21, 0.32),
+    0 0 28px -4px rgba(237, 23, 31, 0.38),
+    0 0 0 1.5px var(--red);
 }
 
 .project-card::after {
@@ -171,26 +232,70 @@
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(
-    circle at var(--glare-x, 50%) var(--glare-y, 50%),
-    rgba(255, 255, 255, 0.28),
-    transparent 55%
+    360px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.26),
+    rgba(237, 23, 31, 0.08) 38%,
+    transparent 68%
   );
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.28s ease;
+  z-index: 2;
 }
 
-.project-card.is-tilting::after {
+.project-card.is-tilting::after,
+.project-card:active::after {
   opacity: 1;
 }
 
-/* ---------- 10. Scroll-linked parallax drift on thumbnails ---------- */
-.project-card__thumb img,
-.project-card__thumb svg {
-  transform: translateY(var(--thumb-y, 0px)) scale(1.08);
-  transition: transform 0.2s linear;
+.project-card__body {
+  transform: translateZ(12px);
 }
 
-/* ---------- 11. Marquee speeds up with scroll velocity ---------- */
+.project-card__stack span:not([aria-hidden="true"]) {
+  display: inline-block;
+  transition: transform 0.26s var(--ease-out), color 0.24s ease;
+}
+
+.project-card:hover .project-card__stack span:not([aria-hidden="true"]) {
+  color: var(--charcoal);
+  transform: translateY(-1px);
+}
+
+.project-card:hover .project-card__stack span:not([aria-hidden="true"]):nth-child(odd) {
+  color: var(--red);
+}
+
+/* Mobile & touch-friendly card tap response */
+@media (hover: none), (pointer: coarse) {
+  .project-card.is-visible {
+    transition: transform 0.22s var(--ease-out), box-shadow 0.22s ease, border-color 0.22s ease;
+  }
+  .project-card.is-touch-active,
+  .project-card:active {
+    transform: perspective(900px) scale(0.985) translateY(-3px);
+    border-color: var(--red);
+    box-shadow: 0 18px 36px -12px rgba(237, 23, 31, 0.34), 0 0 0 1px var(--red);
+  }
+}
+
+/* ---------- 10. Multi-layer Parallax Depth (images & decorative shards stay layered) ---------- */
+[data-fx-parallax] {
+  translate: var(--px-x, 0px) var(--px-y, 0px);
+  will-change: translate;
+}
+
+.project-card__thumb img,
+.project-card__thumb svg {
+  transform: translateY(var(--thumb-y, 0px)) scale(1.07);
+  transition: transform 0.42s var(--ease-out);
+}
+
+.project-card:hover .project-card__thumb img,
+.project-card:hover .project-card__thumb svg {
+  transform: translateY(var(--thumb-y, 0px)) scale(1.13);
+}
+
+/* ---------- 11. Marquee velocity skew ---------- */
 [data-fx-skew] {
   transform: skewY(var(--fx-skew, 0deg));
   transition: transform 0.25s ease-out;
@@ -209,7 +314,36 @@
   background-size: 100% 2px;
 }
 
-/* ---------- Reduced motion ---------- */
+/* ---------- 13. Cinematic Navigation Transition Overlay ---------- */
+.fx-page-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(237, 23, 31, 0.14) 0%, rgba(17, 19, 24, 0.42) 100%);
+  transform: scale(1.03);
+  transition: opacity 0.24s var(--ease-out), transform 0.3s var(--ease-out);
+}
+
+.fx-page-wipe.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ---------- Reduced motion & CMS Animation Disable ---------- */
+html.cms-no-anim .reveal,
+html.cms-no-anim .fx-img-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  transition: none !important;
+}
+
+html.cms-no-tilt .project-card.is-visible {
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-word__inner {
     transform: none;
@@ -230,10 +364,18 @@
     letter-spacing: normal;
   }
 
+  [data-fx-parallax],
   .project-card.is-visible,
   .project-card__thumb img,
   .project-card__thumb svg,
+  .fx-img-reveal,
   [data-fx-skew] {
-    transform: none;
+    transform: none !important;
+    translate: none !important;
+    clip-path: none !important;
+  }
+
+  .fx-page-wipe {
+    display: none;
   }
 }

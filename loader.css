@@ -1,0 +1,834 @@
+/* ==========================================================================
+   3D CINEMATIC IDENTITY & KINETIC TYPOGRAPHY LOADER
+   Strictly scoped to #kt-loader so existing portfolio styles stay untouched.
+   Theme:
+   - Main dark bg : #08090C
+   - Deep Charcoal: #17191E
+   - Graphite Grey: #555B64
+   - Crimson Red  : #DC263B
+   - Arctic White : #F5F7FA
+   ========================================================================== */
+
+html.kt-skip #kt-loader {
+  display: none !important;
+}
+
+#kt-loader {
+  --kt-bg: #08090C;
+  --kt-charcoal: #17191E;
+  --kt-graphite: #555B64;
+  --kt-crimson: #DC263B;
+  --kt-white: #F5F7FA;
+  --kt-muted: #B6BDC8;
+  --kt-font-display: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --kt-font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --kt-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --kt-mx: 0;
+  --kt-my: 0;
+  --kt-cx: 50vw;
+  --kt-cy: 50vh;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 3.5vw, 40px);
+  padding-bottom: clamp(104px, 14vh, 132px);
+  background: radial-gradient(circle at 50% 42%, var(--kt-charcoal) 0%, var(--kt-bg) 76%);
+  color: var(--kt-white);
+  font-family: var(--kt-font-sans);
+  overflow: hidden;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 0.62s var(--kt-ease), visibility 0.62s linear;
+}
+
+#kt-loader *,
+#kt-loader *::before,
+#kt-loader *::after {
+  box-sizing: border-box;
+}
+
+#kt-loader[hidden],
+#kt-loader.is-done {
+  display: none !important;
+  visibility: hidden;
+}
+
+/* ---------- 3D Canvas Mount & Subtle Texture Layers ---------- */
+#kt-loader .kt-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#kt-loader .kt-canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#kt-loader .kt-texture {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.72;
+  background-image:
+    linear-gradient(to right, rgba(85, 91, 100, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(85, 91, 100, 0.08) 1px, transparent 1px),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(245, 247, 250, 0.014) 0px,
+      rgba(245, 247, 250, 0.014) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  background-size: 64px 64px, 64px 64px, 100% 4px;
+  mask-image: radial-gradient(ellipse 84% 76% at 50% 48%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 76% at 50% 48%, #000 35%, transparent 100%);
+}
+
+#kt-loader .kt-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 96px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(220, 38, 59, 0.05) 60%,
+    rgba(220, 38, 59, 0.16) 98%,
+    rgba(245, 247, 250, 0.12) 100%
+  );
+  transform: translate3d(0, -110px, 0);
+  animation: kt-scan-sweep 3.2s linear 0.2s infinite;
+}
+
+#kt-loader .kt-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 64% 58% at 50% 50%,
+    rgba(8, 9, 12, 0.18) 0%,
+    rgba(8, 9, 12, 0.56) 65%,
+    rgba(8, 9, 12, 0.88) 100%
+  );
+  transition: background 0.45s ease;
+}
+
+#kt-loader[data-scene="4"] .kt-vignette {
+  background: radial-gradient(
+    ellipse 70% 66% at 50% 50%,
+    rgba(8, 9, 12, 0.68) 0%,
+    rgba(8, 9, 12, 0.82) 72%,
+    rgba(8, 9, 12, 0.92) 100%
+  );
+}
+
+#kt-loader .kt-cursor-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: 340px;
+  margin: -170px 0 0 -170px;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(220, 38, 59, 0.14) 0%,
+    rgba(220, 38, 59, 0.04) 44%,
+    transparent 74%
+  );
+  transform: translate3d(var(--kt-cx), var(--kt-cy), 0);
+  transition: opacity 0.35s ease;
+}
+
+#kt-loader.has-pointer .kt-cursor-glow {
+  opacity: 1;
+}
+
+/* ---------- Scene 4 Orbital Floating Tech Labels ---------- */
+#kt-loader .kt-orbit-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.55s var(--kt-ease);
+}
+
+#kt-loader[data-scene="4"] .kt-orbit-layer {
+  opacity: 1;
+}
+
+#kt-loader .kt-float-tag {
+  position: absolute;
+  left: var(--fx, 3%);
+  top: var(--fy, 20%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: rgba(16, 18, 24, 0.92);
+  border: 1px solid rgba(85, 91, 100, 0.45);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--kt-white);
+  white-space: nowrap;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+  transform: translate3d(calc(var(--kt-mx) * -10px), calc(var(--kt-my) * -8px), 0);
+  animation: kt-float-bob 4.4s ease-in-out var(--fd, 0s) infinite alternate;
+}
+
+#kt-loader .kt-float-tag--right {
+  left: auto;
+  right: var(--fx-r, 3%);
+}
+
+#kt-loader .kt-float-tag svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#kt-loader .kt-float-tag--learned {
+  border-color: rgba(245, 247, 250, 0.24);
+}
+
+#kt-loader .kt-float-tag--learned svg {
+  color: #B8C4D1;
+}
+
+#kt-loader .kt-float-tag--exploring {
+  border-color: rgba(220, 38, 59, 0.48);
+}
+
+#kt-loader .kt-float-tag--exploring svg {
+  color: var(--kt-crimson);
+}
+
+/* ---------- Main Centered Typography Stage ---------- */
+#kt-loader .kt-stage {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  max-width: 820px;
+  min-height: clamp(260px, 46vh, 460px);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  transform: translate3d(calc(var(--kt-mx) * 5px), calc(var(--kt-my) * 4px), 0);
+}
+
+/* 2D SA fallback only visible if WebGL fails or reduced-motion is on */
+#kt-loader .kt-fallback-sa {
+  display: none;
+  font-family: var(--kt-font-display);
+  font-size: clamp(4.2rem, 14vw, 7.5rem);
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: var(--kt-white);
+  text-shadow:
+    3px 3px 0 rgba(220, 38, 59, 0.45),
+    0 18px 40px rgba(0, 0, 0, 0.85);
+  margin-bottom: 12px;
+}
+
+#kt-loader.is-no-webgl .kt-fallback-sa {
+  display: block;
+}
+
+#kt-loader .kt-scene {
+  grid-area: 1 / 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 1.8vh, 16px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 22px, 0);
+  transition: opacity 0.48s var(--kt-ease), transform 0.54s var(--kt-ease);
+}
+
+/* Scene 1 sits cleanly underneath the 3D SA sculpture in center-top */
+#kt-loader .kt-scene--1 {
+  padding-top: clamp(150px, 30vh, 250px);
+}
+
+#kt-loader.is-no-webgl .kt-scene--1 {
+  padding-top: 0;
+}
+
+#kt-loader[data-scene="1"] .kt-scene--1,
+#kt-loader[data-scene="2"] .kt-scene--2,
+#kt-loader[data-scene="3"] .kt-scene--3,
+#kt-loader[data-scene="4"] .kt-scene--4,
+#kt-loader[data-scene="5"] .kt-scene--5 {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Shared Typographic Elements */
+#kt-loader .kt-eyebrow {
+  margin: 0;
+  font-family: var(--kt-font-sans);
+  font-size: clamp(0.68rem, 1vw, 0.78rem);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--kt-crimson);
+}
+
+#kt-loader .kt-headline-xl {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.32em;
+  font-family: var(--kt-font-display);
+  font-size: clamp(1.85rem, 4.6vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: 0.12em;
+  color: var(--kt-white);
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+}
+
+#kt-loader .kt-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+#kt-loader .kt-word {
+  display: inline-block;
+  transform: translate3d(0, 110%, 0);
+  opacity: 0;
+}
+
+#kt-loader[data-scene="1"] .kt-word--1 {
+  animation: kt-word-rise 0.62s var(--kt-ease) 0.24s forwards;
+}
+
+#kt-loader[data-scene="1"] .kt-word--2 {
+  animation: kt-word-rise 0.62s var(--kt-ease) 0.38s forwards;
+}
+
+#kt-loader .kt-headline-lg {
+  margin: 0;
+  font-family: var(--kt-font-display);
+  font-size: clamp(1.5rem, 3.6vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  color: var(--kt-white);
+  text-shadow: 0 8px 26px rgba(0, 0, 0, 0.75);
+}
+
+#kt-loader .kt-college-badge {
+  margin: 0;
+  font-family: var(--kt-font-display);
+  font-size: clamp(1.1rem, 2.2vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--kt-crimson);
+}
+
+#kt-loader .kt-crimson-rule {
+  width: min(280px, 60vw);
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--kt-crimson) 50%, transparent 100%);
+  box-shadow: 0 0 14px rgba(220, 38, 59, 0.55);
+}
+
+#kt-loader .kt-role-line,
+#kt-loader .kt-sub-roles {
+  margin: 0;
+  font-size: clamp(0.76rem, 1.2vw, 0.94rem);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--kt-muted);
+  text-transform: uppercase;
+}
+
+#kt-loader .kt-sep,
+#kt-loader .kt-dot {
+  color: var(--kt-crimson);
+  margin: 0 0.4em;
+  font-weight: 700;
+}
+
+/* ---------- Scene 3: Mindset Kinetic Words ---------- */
+#kt-loader .kt-mindset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, auto));
+  gap: clamp(10px, 2vw, 18px) clamp(18px, 4vw, 38px);
+  justify-content: center;
+  align-items: center;
+  padding: 10px 0;
+}
+
+#kt-loader .kt-mindset-word {
+  position: relative;
+  font-family: var(--kt-font-display);
+  font-size: clamp(1.35rem, 3.2vw, 2.45rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(245, 247, 250, 0.28);
+  transform: translate3d(0, 12px, 0) scale(0.95);
+  transition: color 0.35s ease, transform 0.42s var(--kt-ease), text-shadow 0.35s ease;
+}
+
+#kt-loader .kt-mindset-word.is-lit {
+  color: var(--kt-white);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+#kt-loader .kt-mindset-word.is-active {
+  color: var(--kt-white);
+  transform: translate3d(0, -2px, 0) scale(1.06);
+  text-shadow: 0 0 24px rgba(220, 38, 59, 0.65);
+}
+
+#kt-loader .kt-mindset-word.is-active::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -4px;
+  height: 2px;
+  background: var(--kt-crimson);
+}
+
+/* ---------- Scene 4: Technical Universe & Bio Card ---------- */
+#kt-loader .kt-universe-card {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  padding: clamp(18px, 2.8vw, 28px);
+  border-radius: 14px;
+  background: rgba(13, 15, 20, 0.9);
+  border: 1px solid rgba(85, 91, 100, 0.44);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.75);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#kt-loader .kt-universe-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#kt-loader .kt-identity-strip {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #D2D8E2;
+  line-height: 1.5;
+}
+
+#kt-loader .kt-bio {
+  margin: 0;
+  font-size: clamp(0.84rem, 1.15vw, 0.95rem);
+  line-height: 1.62;
+  color: var(--kt-white);
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(85, 91, 100, 0.32);
+}
+
+#kt-loader .kt-tracks {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 14px 20px;
+}
+
+#kt-loader .kt-track {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#kt-loader .kt-track__label {
+  margin: 0;
+  font-family: var(--kt-font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #B8C4D1;
+}
+
+#kt-loader .kt-track__label--red {
+  color: var(--kt-crimson);
+}
+
+#kt-loader .kt-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#kt-loader .kt-chip {
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+#kt-loader .kt-chip--learned {
+  background: rgba(245, 247, 250, 0.07);
+  border: 1px solid rgba(184, 196, 209, 0.25);
+  color: var(--kt-white);
+}
+
+#kt-loader .kt-chip--exploring {
+  background: rgba(220, 38, 59, 0.1);
+  border: 1px dashed rgba(220, 38, 59, 0.55);
+  color: #F8D3D8;
+}
+
+/* ---------- Scene 5: Personal Philosophy ---------- */
+#kt-loader .kt-philosophy-main {
+  margin: 0;
+  font-family: var(--kt-font-display);
+  font-size: clamp(1.9rem, 5vw, 3.85rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: 0.08em;
+  color: var(--kt-white);
+  text-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+}
+
+#kt-loader .kt-crimson-text {
+  color: var(--kt-crimson);
+}
+
+#kt-loader .kt-philosophy-sub {
+  margin: 0;
+  font-family: var(--kt-font-sans);
+  font-size: clamp(0.8rem, 1.45vw, 1.06rem);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #D2D8E2;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+
+#kt-loader[data-scene="5"] .kt-philosophy-sub {
+  animation: kt-word-rise 0.62s var(--kt-ease) 0.46s forwards;
+}
+
+/* ---------- Bottom Controls, Scene Pips & Readiness Bar ---------- */
+#kt-loader .kt-status-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 4vh, 36px);
+  z-index: 4;
+  transform: translate3d(-50%, 0, 0);
+  width: min(760px, 92vw);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(14, 16, 21, 0.92);
+  border: 1px solid rgba(85, 91, 100, 0.38);
+  transition: opacity 0.35s ease, transform 0.38s var(--kt-ease);
+}
+
+#kt-loader .kt-scene-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+#kt-loader .kt-scene-pip {
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: rgba(85, 91, 100, 0.16);
+  color: #9AA2AE;
+  font-family: var(--kt-font-display);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+#kt-loader .kt-scene-pip:hover {
+  color: var(--kt-white);
+  border-color: rgba(220, 38, 59, 0.55);
+}
+
+#kt-loader .kt-scene-pip.is-active {
+  background: var(--kt-crimson);
+  color: var(--kt-white);
+}
+
+#kt-loader .kt-status-meta {
+  flex: 1 1 200px;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#kt-loader .kt-status-text {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #AEB5BF;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#kt-loader .kt-progress-track {
+  width: 100%;
+  height: 2px;
+  background: rgba(85, 91, 100, 0.38);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+#kt-loader .kt-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--kt-graphite) 0%, var(--kt-crimson) 72%, var(--kt-white) 100%);
+  transform-origin: left center;
+  transform: scaleX(0.14);
+  transition: transform 0.22s var(--kt-ease);
+  will-change: transform;
+}
+
+#kt-loader .kt-skip-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(220, 38, 59, 0.14);
+  border: 1px solid rgba(220, 38, 59, 0.55);
+  color: var(--kt-white);
+  font-family: var(--kt-font-sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s var(--kt-ease);
+}
+
+#kt-loader .kt-skip-btn:hover,
+#kt-loader .kt-skip-btn:focus-visible {
+  background: var(--kt-crimson);
+  border-color: var(--kt-crimson);
+  transform: translateY(-1px);
+}
+
+/* ---------- Scene 6: 3D Crimson Portal Exit Sweep ---------- */
+#kt-loader .kt-exit-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(245, 247, 250, 0.28) 0%,
+    rgba(220, 38, 59, 0.42) 32%,
+    rgba(8, 9, 12, 0) 70%
+  );
+  transform: scale(0.65);
+}
+
+#kt-loader.is-exiting {
+  pointer-events: none;
+  opacity: 0;
+}
+
+#kt-loader.is-exiting .kt-stage,
+#kt-loader.is-exiting .kt-orbit-layer,
+#kt-loader.is-exiting .kt-status-wrap {
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 0.34s ease, transform 0.48s var(--kt-ease);
+}
+
+#kt-loader.is-exiting .kt-exit-sweep {
+  animation: kt-portal-flash 0.6s var(--kt-ease) forwards;
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes kt-scan-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -110px, 0);
+  }
+  15% { opacity: 0.7; }
+  85% { opacity: 0.55; }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 105vh, 0);
+  }
+}
+
+@keyframes kt-word-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 110%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kt-float-bob {
+  from {
+    margin-top: 0;
+  }
+  to {
+    margin-top: -10px;
+  }
+}
+
+@keyframes kt-portal-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* ---------- Responsive: Tablet & Mobile ---------- */
+@media (max-width: 1260px) {
+  #kt-loader .kt-orbit-layer {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  #kt-loader {
+    padding-bottom: 132px;
+  }
+
+  #kt-loader .kt-tracks {
+    grid-template-columns: 1fr;
+  }
+
+  #kt-loader .kt-mindset-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  #kt-loader .kt-status-wrap {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  #kt-loader .kt-status-meta {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  #kt-loader .kt-scene-pip {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  #kt-loader .kt-cursor-glow {
+    display: none;
+  }
+
+  #kt-loader .kt-stage,
+  #kt-loader .kt-float-tag {
+    transform: none;
+  }
+}
+
+/* ---------- Accessibility: Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #kt-loader {
+    transition: opacity 0.25s ease, visibility 0.25s linear;
+  }
+
+  #kt-loader .kt-scanline,
+  #kt-loader .kt-cursor-glow,
+  #kt-loader .kt-orbit-layer,
+  #kt-loader .kt-exit-sweep {
+    display: none;
+  }
+
+  #kt-loader .kt-fallback-sa {
+    display: block;
+    font-size: 3.4rem;
+    margin-bottom: 6px;
+  }
+
+  #kt-loader .kt-scene {
+    transition: none;
+    transform: none;
+  }
+
+  #kt-loader .kt-scene--1 {
+    padding-top: 0;
+  }
+
+  #kt-loader .kt-word,
+  #kt-loader .kt-philosophy-sub {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  #kt-loader .kt-mindset-word {
+    transition: none;
+    transform: none;
+  }
+}

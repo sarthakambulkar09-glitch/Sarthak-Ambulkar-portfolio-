@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600&family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
@@ -29,9 +29,194 @@
     <link rel="stylesheet" href="/effects.css" />
     <link rel="stylesheet" href="/spatial-zoom.css" />
     <link rel="stylesheet" href="/visuals.css" />
+    <link rel="stylesheet" href="/loader.css" />
+    <noscript><style>#kt-loader{display:none!important;}</style></noscript>
+    <script>
+      (function () {
+        try {
+          var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+          var type = nav && nav.type;
+          if (type === 'back_forward' || (type !== 'reload' && sessionStorage.getItem('sa_kt_seen') === '1')) {
+            document.documentElement.classList.add('kt-skip');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <!-- 3D CINEMATIC IDENTITY & KINETIC TYPOGRAPHY LOADER -->
+    <div
+      id="kt-loader"
+      data-scene="1"
+      role="region"
+      aria-label="Sarthak Ambulkar 3D portfolio introduction"
+    >
+      <div id="ktCanvasWrap" class="kt-canvas-wrap" aria-hidden="true"></div>
+      <div class="kt-texture" aria-hidden="true"></div>
+      <div class="kt-scanline" aria-hidden="true"></div>
+      <div class="kt-vignette" aria-hidden="true"></div>
+      <div class="kt-cursor-glow" aria-hidden="true"></div>
+      <div class="kt-exit-sweep" aria-hidden="true"></div>
+
+      <!-- Scene 4 Orbital Floating Tech Labels (Desktop peripheral layer around 3D typography) -->
+      <div class="kt-orbit-layer" aria-hidden="true">
+        <span class="kt-float-tag kt-float-tag--learned" style="--fx: 2.8%; --fy: 18%; --fd: 0s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          HTML &amp; CSS
+        </span>
+        <span class="kt-float-tag kt-float-tag--learned kt-float-tag--right" style="--fx-r: 3%; --fy: 16%; --fd: 0.4s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>
+          JavaScript
+        </span>
+        <span class="kt-float-tag kt-float-tag--learned" style="--fx: 2.2%; --fy: 40%; --fd: 0.8s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+          C / C++ &amp; Java
+        </span>
+        <span class="kt-float-tag kt-float-tag--exploring kt-float-tag--right" style="--fx-r: 2.4%; --fy: 39%; --fd: 0.2s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
+          AI &amp; Machine Learning
+        </span>
+        <span class="kt-float-tag kt-float-tag--learned" style="--fx: 2.5%; --fy: 62%; --fd: 0.5s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M8 6h8M7 8l4 8M17 8l-4 8"/></svg>
+          DSA · OS · Networks
+        </span>
+        <span class="kt-float-tag kt-float-tag--exploring kt-float-tag--right" style="--fx-r: 2.2%; --fy: 62%; --fd: 0.7s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Cybersecurity &amp; Ethical Hacking
+        </span>
+        <span class="kt-float-tag kt-float-tag--exploring" style="--fx: 4%; --fy: 79%; --fd: 0.9s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Prompt Eng. &amp; Vibe Coding
+        </span>
+        <span class="kt-float-tag kt-float-tag--exploring kt-float-tag--right" style="--fx-r: 4%; --fy: 79%; --fd: 0.3s;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+          UI / UX Design
+        </span>
+      </div>
+
+      <!-- Centered Sequential Identity Stage -->
+      <div class="kt-stage">
+        <!-- SCENE 1: Identity -->
+        <section class="kt-scene kt-scene--1" data-scene-panel="1" aria-label="Identity">
+          <!-- Fallback 2D Monogram shown only if WebGL is unavailable or reduced-motion active -->
+          <div class="kt-fallback-sa" aria-hidden="true">SA</div>
+          <p class="kt-eyebrow">01 &middot; Identity</p>
+          <h1 class="kt-headline-xl">
+            <span class="kt-word-mask"><span class="kt-word kt-word--1">SARTHAK</span></span>
+            <span class="kt-word-mask"><span class="kt-word kt-word--2">AMBULKAR</span></span>
+          </h1>
+          <div class="kt-crimson-rule" aria-hidden="true"></div>
+          <p class="kt-role-line">
+            Aspiring Software Developer <span class="kt-dot" aria-hidden="true">&middot;</span> Creative Technologist
+          </p>
+        </section>
+
+        <!-- SCENE 2: Education -->
+        <section class="kt-scene kt-scene--2" data-scene-panel="2" aria-label="Education">
+          <p class="kt-eyebrow">02 &middot; Academic Foundation</p>
+          <h2 class="kt-headline-lg">COMPUTER ENGINEERING STUDENT</h2>
+          <p class="kt-college-badge">PVPIT PUNE</p>
+          <div class="kt-crimson-rule" aria-hidden="true"></div>
+          <p class="kt-sub-roles">
+            Web Developer <span class="kt-sep" aria-hidden="true">|</span> Problem Solver
+            <span class="kt-sep" aria-hidden="true">|</span> Critical Thinker
+          </p>
+        </section>
+
+        <!-- SCENE 3: Mindset -->
+        <section class="kt-scene kt-scene--3" data-scene-panel="3" aria-label="Mindset">
+          <p class="kt-eyebrow">03 &middot; Engineering Mindset</p>
+          <div class="kt-mindset-grid" id="ktMindsetGrid">
+            <span class="kt-mindset-word" data-mindset="0">THINKER</span>
+            <span class="kt-mindset-word" data-mindset="1">PROBLEM SOLVER</span>
+            <span class="kt-mindset-word" data-mindset="2">INNOVATOR</span>
+            <span class="kt-mindset-word" data-mindset="3">CREATOR</span>
+          </div>
+          <p class="kt-sub-roles">
+            Critical Thinker <span class="kt-sep" aria-hidden="true">&middot;</span> Aspiring Software Developer
+            <span class="kt-sep" aria-hidden="true">&middot;</span> Creative Technologist
+          </p>
+        </section>
+
+        <!-- SCENE 4: Technical Universe & Personal Introduction -->
+        <section class="kt-scene kt-scene--4" data-scene-panel="4" aria-label="Technical interests and introduction">
+          <div class="kt-universe-card">
+            <div class="kt-universe-head">
+              <p class="kt-eyebrow">04 &middot; Technical Universe</p>
+              <p class="kt-identity-strip">
+                Web Developer &middot; AI/ML Enthusiast &middot; Prompt Engineer &middot; UI/UX Designer &middot; Aspiring Cybersecurity Professional
+              </p>
+            </div>
+
+            <p class="kt-bio">
+              I'm Sarthak Ambulkar, a Computer Engineering student passionate about technology, problem-solving and building meaningful digital experiences. I enjoy exploring web development, artificial intelligence, machine learning, cybersecurity and modern development tools. I believe in continuous learning, critical thinking and turning creative ideas into practical solutions.
+            </p>
+
+            <div class="kt-tracks">
+              <div class="kt-track">
+                <h3 class="kt-track__label">Learned Foundations</h3>
+                <ul class="kt-chip-list">
+                  <li class="kt-chip kt-chip--learned">HTML</li>
+                  <li class="kt-chip kt-chip--learned">CSS</li>
+                  <li class="kt-chip kt-chip--learned">JavaScript</li>
+                  <li class="kt-chip kt-chip--learned">C &amp; C++</li>
+                  <li class="kt-chip kt-chip--learned">Python</li>
+                  <li class="kt-chip kt-chip--learned">Java</li>
+                  <li class="kt-chip kt-chip--learned">Data Structures &amp; Algorithms</li>
+                  <li class="kt-chip kt-chip--learned">Operating Systems</li>
+                  <li class="kt-chip kt-chip--learned">Computer Networking</li>
+                  <li class="kt-chip kt-chip--learned">Web Development</li>
+                </ul>
+              </div>
+
+              <div class="kt-track">
+                <h3 class="kt-track__label kt-track__label--red">Exploring &amp; Growing</h3>
+                <ul class="kt-chip-list">
+                  <li class="kt-chip kt-chip--exploring">AI &amp; Machine Learning</li>
+                  <li class="kt-chip kt-chip--exploring">Cybersecurity</li>
+                  <li class="kt-chip kt-chip--exploring">Ethical Hacking</li>
+                  <li class="kt-chip kt-chip--exploring">Prompt Engineering</li>
+                  <li class="kt-chip kt-chip--exploring">Vibe Coding</li>
+                  <li class="kt-chip kt-chip--exploring">UI/UX Design</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCENE 5: Personal Philosophy -->
+        <section class="kt-scene kt-scene--5" data-scene-panel="5" aria-label="Personal philosophy">
+          <p class="kt-eyebrow">05 &middot; Personal Philosophy</p>
+          <h2 class="kt-philosophy-main">THINK. BUILD. <span class="kt-crimson-text">INNOVATE.</span></h2>
+          <div class="kt-crimson-rule" aria-hidden="true"></div>
+          <p class="kt-philosophy-sub">TURNING IDEAS INTO DIGITAL EXPERIENCES.</p>
+        </section>
+      </div>
+
+      <!-- Scene Controls, Readiness Bar & Crimson Portal Entry -->
+      <div class="kt-status-wrap">
+        <div class="kt-scene-nav" role="group" aria-label="Introduction scenes">
+          <button type="button" class="kt-scene-pip is-active" data-goto-scene="1" aria-pressed="true" aria-label="Scene 1: Identity">01</button>
+          <button type="button" class="kt-scene-pip" data-goto-scene="2" aria-pressed="false" aria-label="Scene 2: Education">02</button>
+          <button type="button" class="kt-scene-pip" data-goto-scene="3" aria-pressed="false" aria-label="Scene 3: Mindset">03</button>
+          <button type="button" class="kt-scene-pip" data-goto-scene="4" aria-pressed="false" aria-label="Scene 4: Technical Universe">04</button>
+          <button type="button" class="kt-scene-pip" data-goto-scene="5" aria-pressed="false" aria-label="Scene 5: Philosophy">05</button>
+        </div>
+
+        <div class="kt-status-meta">
+          <p class="kt-status-text" role="status" aria-live="polite">INITIALIZING PORTFOLIO EXPERIENCE</p>
+          <div class="kt-progress-track" aria-hidden="true">
+            <span class="kt-progress-fill" id="ktProgressFill"></span>
+          </div>
+        </div>
+
+        <button type="button" class="kt-skip-btn" id="ktSkipBtn">
+          Enter Portfolio <span aria-hidden="true">&rarr;</span>
+        </button>
+      </div>
+    </div>
 
     <div class="scroll-progress" aria-hidden="true">
       <span class="scroll-progress__bar" id="scrollProgressBar"></span>
@@ -48,8 +233,14 @@
     <!-- 3-ZONE TOP NAVIGATION BAR -->
     <header class="site-header">
       <div class="container nav-bar">
-        <a href="#home" class="brand-mark" aria-label="Sarthak Ambulkar home">
-          <span class="brand-stamp">SA</span>
+        <a href="#home" class="brand-mark" id="saHoldTrigger" aria-label="Sarthak Ambulkar home">
+          <span class="brand-stamp-wrap">
+            <span class="brand-stamp">SA</span>
+            <svg class="sa-hold-ring" viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="sa-hold-ring__track" cx="24" cy="24" r="21" />
+              <circle class="sa-hold-ring__fill" cx="24" cy="24" r="21" />
+            </svg>
+          </span>
           <span class="brand-divider" aria-hidden="true"></span>
           <span class="brand-name">Sarthak Ambulkar</span>
         </a>
@@ -306,17 +497,105 @@
               </div>
             </div>
 
-            <!-- Ruled Notebook Quick Highlights -->
-            <aside class="ruled-note reveal" aria-label="Quick journey highlights">
-              <h3 class="ruled-note__title">My Journey So Far</h3>
-              <ul class="ruled-note__list">
-                <li>Exploring Web Development</li>
-                <li>Building Programming Fundamentals</li>
-                <li>Learning Data Structures &amp; Algorithms</li>
-                <li>Discovering AI/ML &amp; Prompt Engineering</li>
-                <li>Exploring Cybersecurity</li>
-                <li>Creating Personal Projects</li>
-              </ul>
+            <!-- Ruled Notebook Quick Highlights (Live Scroll & Step-by-Step Journey) -->
+            <aside class="ruled-note ruled-note--live reveal" id="ruledJourneyNote" aria-label="Quick journey highlights">
+              <div class="ruled-note__header">
+                <h3 class="ruled-note__title">My Journey So Far</h3>
+                <div class="ruled-note__meta">
+                  <span class="ruled-note__step-counter" id="ruledStepCounter" aria-live="polite">01 / 06</span>
+                  <button
+                    type="button"
+                    class="ruled-note__toggle is-live"
+                    id="ruledLiveToggle"
+                    aria-pressed="true"
+                    aria-label="Pause live step-by-step journey reveal"
+                  >
+                    Live
+                  </button>
+                </div>
+              </div>
+
+              <div class="ruled-note__progress" aria-hidden="true">
+                <span class="ruled-note__progress-fill" id="ruledProgressFill"></span>
+              </div>
+
+              <div class="ruled-note__viewport" id="ruledNoteViewport" tabindex="0" aria-label="Scrollable step-by-step journey timeline">
+                <ol class="ruled-note__list" id="ruledNoteList">
+                  <li class="ruled-note__item is-revealed is-active" data-step="1">
+                    <button type="button" class="ruled-note__step-btn">
+                      <span class="ruled-note__step-head">
+                        <span class="ruled-note__step-num">STEP 01</span>
+                        <span class="ruled-note__step-title">Exploring Web Development</span>
+                      </span>
+                      <span class="ruled-note__step-detail-wrap">
+                        <span class="ruled-note__step-detail">HTML5, CSS3 &amp; interactive JavaScript foundations</span>
+                      </span>
+                    </button>
+                  </li>
+                  <li class="ruled-note__item" data-step="2">
+                    <button type="button" class="ruled-note__step-btn">
+                      <span class="ruled-note__step-head">
+                        <span class="ruled-note__step-num">STEP 02</span>
+                        <span class="ruled-note__step-title">Building Programming Fundamentals</span>
+                      </span>
+                      <span class="ruled-note__step-detail-wrap">
+                        <span class="ruled-note__step-detail">Writing structured code in C, C++, Python &amp; Java</span>
+                      </span>
+                    </button>
+                  </li>
+                  <li class="ruled-note__item" data-step="3">
+                    <button type="button" class="ruled-note__step-btn">
+                      <span class="ruled-note__step-head">
+                        <span class="ruled-note__step-num">STEP 03</span>
+                        <span class="ruled-note__step-title">Learning Data Structures &amp; Algorithms</span>
+                      </span>
+                      <span class="ruled-note__step-detail-wrap">
+                        <span class="ruled-note__step-detail">Sharpening logic, CS fundamentals &amp; problem solving</span>
+                      </span>
+                    </button>
+                  </li>
+                  <li class="ruled-note__item" data-step="4">
+                    <button type="button" class="ruled-note__step-btn">
+                      <span class="ruled-note__step-head">
+                        <span class="ruled-note__step-num">STEP 04</span>
+                        <span class="ruled-note__step-title">Discovering AI/ML &amp; Prompt Engineering</span>
+                      </span>
+                      <span class="ruled-note__step-detail-wrap">
+                        <span class="ruled-note__step-detail">Experimenting with AI workflows &amp; modern tools</span>
+                      </span>
+                    </button>
+                  </li>
+                  <li class="ruled-note__item" data-step="5">
+                    <button type="button" class="ruled-note__step-btn">
+                      <span class="ruled-note__step-head">
+                        <span class="ruled-note__step-num">STEP 05</span>
+                        <span class="ruled-note__step-title">Exploring Cybersecurity</span>
+                      </span>
+                      <span class="ruled-note__step-detail-wrap">
+                        <span class="ruled-note__step-detail">Networking concepts &amp; ethical hacking fundamentals</span>
+                      </span>
+                    </button>
+                  </li>
+                  <li class="ruled-note__item" data-step="6">
+                    <button type="button" class="ruled-note__step-btn">
+                      <span class="ruled-note__step-head">
+                        <span class="ruled-note__step-num">STEP 06</span>
+                        <span class="ruled-note__step-title">Creating Personal Projects</span>
+                      </span>
+                      <span class="ruled-note__step-detail-wrap">
+                        <span class="ruled-note__step-detail">Building Family Tree Showcase, AI Study Buddy &amp; more</span>
+                      </span>
+                    </button>
+                  </li>
+                </ol>
+              </div>
+
+              <div class="ruled-note__footer">
+                <span class="ruled-note__hint">Scroll or click any step</span>
+                <button type="button" class="ruled-note__next" id="ruledNextBtn" aria-label="Advance to next journey step">
+                  Next Step &rarr;
+                </button>
+              </div>
             </aside>
           </div>
 
@@ -494,6 +773,12 @@
             <button type="button" class="filter-tab" data-filter="core">Current Core Skills</button>
             <button type="button" class="filter-tab" data-filter="learning">Exploring &amp; Learning</button>
           </div>
+
+          <div
+            class="skill-constellation reveal"
+            id="skillConstellation"
+            aria-label="Interactive skill constellation map"
+          ></div>
 
           <div class="skills-grid">
             <!-- Category 1: Programming -->
@@ -808,6 +1093,23 @@
                   </div>
 
                   <div class="journey3d-dock-controls">
+                    <button
+                      type="button"
+                      class="journey3d-ctrl-btn journey3d-ctrl-btn--audio is-active"
+                      id="journey3dAudioToggle"
+                      aria-pressed="true"
+                      aria-label="Mute journey audio cues"
+                      title="Toggle subtle milestone audio chimes"
+                    >
+                      <svg class="journey3d-audio-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <path class="journey3d-audio-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                        <path class="journey3d-audio-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                        <line class="journey3d-audio-mute" x1="22" y1="9" x2="16" y2="15" />
+                        <line class="journey3d-audio-mute" x1="16" y1="9" x2="22" y2="15" />
+                      </svg>
+                      <span class="journey3d-audio-label">Sound</span>
+                    </button>
                     <button type="button" class="journey3d-ctrl-btn" id="journey3dPrev" aria-label="Previous milestone">
                       &larr;
                     </button>
@@ -1113,10 +1415,13 @@
       </div>
     </div>
 
+    <script type="module" src="/loader.js"></script>
     <script type="module" src="/script.js"></script>
     <script type="module" src="/journey3d.js"></script>
+    <script type="module" src="/skill-constellation.js"></script>
     <script type="module" src="/effects.js"></script>
     <script type="module" src="/spatial-zoom.js"></script>
     <script type="module" src="/visuals.js"></script>
+    <script type="module" src="/cms-bridge.js"></script>
   </body>
 </html>

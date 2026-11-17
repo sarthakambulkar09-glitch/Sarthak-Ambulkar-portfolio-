@@ -1,13 +1,12 @@
 /* ==========================================================
-   SPATIAL ZOOM SCROLLING
-   Sections sit in 3D space: they zoom in from depth as they
-   arrive and zoom past the viewer as they leave.
-   Variables are set per-section by spatial-zoom.js.
+   SPATIAL ZOOM SCROLLING & INTERACTIVE SIDE RAIL INDICATOR
+   Sections glide smoothly through subtle 3D perspective depth.
+   Variables are driven per-section by spatial-zoom.js.
    ========================================================== */
 
 main {
   perspective: 1400px;
-  perspective-origin: 50% 40%;
+  perspective-origin: 50% 42%;
 }
 
 .sz-layer {
@@ -15,11 +14,11 @@ main {
   transform: translate3d(0, 0, var(--sz-z, 0px)) scale(var(--sz-scale, 1));
   opacity: var(--sz-opacity, 1);
   filter: blur(var(--sz-blur, 0px));
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
-/* Soft vignette that pulses as you "travel" between sections */
+/* Soft radial vignette during inter-section travel */
 .sz-vignette {
   position: fixed;
   inset: 0;
@@ -27,41 +26,90 @@ main {
   pointer-events: none;
   background: radial-gradient(
     ellipse at center,
-    transparent 55%,
-    rgba(21, 21, 21, calc(var(--sz-vignette, 0) * 0.22)) 100%
+    transparent 58%,
+    rgba(21, 21, 21, calc(var(--sz-vignette, 0) * 0.16)) 100%
   );
 }
 
-/* Depth readout: small section counter that scales with travel */
+/* Interactive Side Section Navigation Indicator */
 .sz-depth {
   position: fixed;
-  right: clamp(12px, 2vw, 28px);
+  right: clamp(10px, 1.8vw, 24px);
   top: 50%;
-  z-index: 6;
+  z-index: 45;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 8px;
   transform: translateY(-50%);
   pointer-events: none;
 }
 
+.sz-depth__item {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 5px;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sz-depth__label {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(21, 21, 21, 0.9);
+  color: #f5f7fa;
+  border: 1px solid rgba(237, 23, 31, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  transform: translateX(8px);
+  transition: opacity 0.2s ease, transform 0.24s var(--ease-out);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.sz-depth__item:hover .sz-depth__label,
+.sz-depth__item:focus-visible .sz-depth__label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
 .sz-depth__dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   border: 1.5px solid var(--red);
-  background: transparent;
-  transition: transform 0.4s var(--ease-out), background 0.3s ease;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 0 2px rgba(21, 21, 21, 0.08);
+  transition: transform 0.32s var(--ease-out), background 0.25s ease, box-shadow 0.25s ease;
 }
 
-.sz-depth__dot.is-active {
+.sz-depth__item.is-active .sz-depth__dot {
   background: var(--red);
-  transform: scale(1.7);
+  transform: scale(1.55);
+  box-shadow: 0 0 12px rgba(237, 23, 31, 0.72), 0 0 0 3px rgba(237, 23, 31, 0.16);
 }
 
-@media (max-width: 900px) {
+.sz-depth__item:hover .sz-depth__dot {
+  transform: scale(1.35);
+}
+
+html.cms-no-zoom .sz-layer {
+  transform: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+@media (max-width: 1024px) {
   main {
-    perspective: 900px;
+    perspective: 950px;
   }
 
   .sz-depth {
