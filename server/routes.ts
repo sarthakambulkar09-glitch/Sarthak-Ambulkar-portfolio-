@@ -7,6 +7,7 @@ import {
   UPLOADS_DIR,
   assembleDraftState,
   db,
+  getMediaUsageMap,
   getPublishedSnapshot,
   nowIso,
   publishDraftSnapshot,
@@ -15,7 +16,14 @@ import {
   writeAuditLog
 } from './db.ts';
 import {
+  DeployConflictError,
+  getDeployRunById,
+  getDeployStatusSnapshot,
+  triggerManualDeploy
+} from './deploy.ts';
+import {
   buildOtpAuthUri,
+  extractImageDimensions,
   generateTotpSecret,
   hashPassword,
   isValidEmail,
@@ -486,6 +494,7 @@ export function createApiRouter(): express.Router {
     }
 
     const projects = (snapshot.projects || []).filter((p) => isPreview || p.status === 'published');
+    const skills = (snapshot.skills || []).filter((s) => isPreview || s.status !== 'draft');
     const milestones = (snapshot.milestones || []).filter((m) => isPreview || m.status === 'published');
     const certifications = (snapshot.certifications || []).filter((c) => isPreview || c.status === 'published');
     const experience = (snapshot.experience || []).filter((e) => isPreview || e.status === 'published');
@@ -506,7 +515,7 @@ export function createApiRouter(): express.Router {
       pages,
       projects,
       skillCategories: snapshot.skillCategories || [],
-      skills: snapshot.skills || [],
+      skills,
       milestones,
       certifications,
       experience,
@@ -515,7 +524,7 @@ export function createApiRouter(): express.Router {
       socialLinks,
       counts: {
         publishedProjects: projects.length,
-        totalSkills: (snapshot.skills || []).length,
+        totalSkills: skills.length,
         milestones: milestones.length,
         certifications: certifications.length,
         experience: experience.length,
@@ -594,6 +603,7 @@ export function createApiRouter(): express.Router {
 
     res.json({
       ...state,
+      mediaUsage: getMediaUsageMap(),
       revisions,
       auditLogs,
       users,
@@ -763,6 +773,12 @@ export function createApiRouter(): express.Router {
       res.status(400).json({ error: 'Valid project ID and title required.' });
       return;
     }
+    const nextSlug = sanitizeSlug(b.slug || title, `project-${id}`);
+    const slugConflict = db.prepare('SELECT id FROM projects WHERE slug = ? AND id != ?').get(nextSlug, id);
+    if (slugConflict) {
+      res.status(409).json({ error: 'Another project already uses that URL slug.' });
+      return;
+    }
     const ts = nowIso();
     db.prepare(
       `UPDATE projects SET
@@ -772,7 +788,7 @@ export function createApiRouter(): express.Router {
         status = ?, is_featured = ?, updated_at = ?
        WHERE id = ?`
     ).run(
-      sanitizeSlug(b.slug || title, `project-${id}`),
+      nextSlug,
       title,
       sanitizeString(b.category, 80) || 'Web Development',
       sanitizeString(b.short_desc, 500),
@@ -819,6 +835,16 @@ export function createApiRouter(): express.Router {
   });
 
   /* ----- Skill Categories & Skills Manager ----- */
+  const VALID_GALAXY_THEMES = new Set(['programming', 'web', 'cs', 'ai', 'cyber', 'design']);
+  const VALID_LEARNING_STATUSES = new Set(['Familiar', 'Practicing', 'Learning']);
+  const clampFloat = (val: unknown, min: number, max: number, fallback: number): number => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(n * 100) / 100));
+  };
+  const cleanStrList = (val: unknown, maxLen = 100): string[] =>
+    Array.isArray(val) ? val.map((v) => sanitizeString(v, maxLen)).filter(Boolean).slice(0, 24) : [];
+
   router.post('/admin/skill-categories', (req: AuthedRequest, res: Response) => {
     const b = req.body || {};
     const name = sanitizeString(b.name, 100);
@@ -827,10 +853,32 @@ export function createApiRouter(): express.Router {
       return;
     }
     const maxOrder = (db.prepare('SELECT COALESCE(MAX(sort_order), -1) AS m FROM skill_categories').get() as { m: number }).m;
-    const slug = sanitizeSlug(b.slug || name, `cat-${Date.now()}`);
+    const baseSlug = sanitizeSlug(b.slug || name, `cat-${Date.now()}`);
+    const slug = `${baseSlug}${
+      db.prepare('SELECT id FROM skill_categories WHERE slug = ?').get(baseSlug) ? `-${Date.now().toString(36)}` : ''
+    }`;
+    const galaxyTheme = VALID_GALAXY_THEMES.has(String(b.galaxy_theme || '')) ? String(b.galaxy_theme) : 'programming';
+    const accentHex = /^#[0-9a-fA-F]{3,8}$/.test(String(b.accent_hex || '').trim())
+      ? String(b.accent_hex).trim()
+      : '#DC263B';
     const r = db
-      .prepare('INSERT INTO skill_categories (slug, name, subtitle, icon_name, sort_order) VALUES (?, ?, ?, ?, ?)')
-      .run(slug, name, sanitizeString(b.subtitle, 160), sanitizeString(b.icon_name, 40) || 'code', maxOrder + 1);
+      .prepare(
+        `INSERT INTO skill_categories (slug, name, subtitle, icon_name, icon_url, galaxy_theme, accent_hex, orbit_radius, orbit_angle, connections_json, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        slug,
+        name,
+        sanitizeString(b.subtitle, 160),
+        sanitizeString(b.icon_name, 40) || 'code',
+        sanitizeUrl(b.icon_url),
+        galaxyTheme,
+        accentHex,
+        clampFloat(b.orbit_radius, 5, 18, 10.6),
+        clampFloat(b.orbit_angle, 0, 360, ((maxOrder + 1) * 60) % 360),
+        JSON.stringify(cleanStrList(b.connections, 80)),
+        maxOrder + 1
+      );
     writeAuditLog(req.adminUser!.email, 'SKILL_CATEGORY_CREATED', 'skill_category', String(r.lastInsertRowid), { name }, getClientIp(req));
     res.json({ ok: true, id: Number(r.lastInsertRowid) });
   });
@@ -843,10 +891,22 @@ export function createApiRouter(): express.Router {
       res.status(400).json({ error: 'Category ID and name required.' });
       return;
     }
-    db.prepare('UPDATE skill_categories SET name = ?, subtitle = ?, icon_name = ? WHERE id = ?').run(
+    const galaxyTheme = VALID_GALAXY_THEMES.has(String(b.galaxy_theme || '')) ? String(b.galaxy_theme) : 'programming';
+    const accentHex = /^#[0-9a-fA-F]{3,8}$/.test(String(b.accent_hex || '').trim())
+      ? String(b.accent_hex).trim()
+      : '#DC263B';
+    db.prepare(
+      `UPDATE skill_categories SET name = ?, subtitle = ?, icon_name = ?, icon_url = ?, galaxy_theme = ?, accent_hex = ?, orbit_radius = ?, orbit_angle = ?, connections_json = ? WHERE id = ?`
+    ).run(
       name,
       sanitizeString(b.subtitle, 160),
       sanitizeString(b.icon_name, 40) || 'code',
+      sanitizeUrl(b.icon_url),
+      galaxyTheme,
+      accentHex,
+      clampFloat(b.orbit_radius, 5, 18, 10.6),
+      clampFloat(b.orbit_angle, 0, 360, 0),
+      JSON.stringify(cleanStrList(b.connections, 80)),
       id
     );
     writeAuditLog(req.adminUser!.email, 'SKILL_CATEGORY_UPDATED', 'skill_category', String(id), { name }, getClientIp(req));
@@ -874,19 +934,36 @@ export function createApiRouter(): express.Router {
     }
     const maxOrder = (db.prepare('SELECT COALESCE(MAX(sort_order), -1) AS m FROM skills').get() as { m: number }).m;
     const ts = nowIso();
+    const level = b.level === 'learning' ? 'learning' : 'core';
+    const learningStatus = VALID_LEARNING_STATUSES.has(String(b.learning_status || ''))
+      ? String(b.learning_status)
+      : level === 'learning'
+        ? 'Learning'
+        : 'Practicing';
     const r = db
       .prepare(
-        `INSERT INTO skills (category_id, name, description, level, icon_name, icon_url, image_url, is_featured, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO skills (category_id, name, description, level, learning_status, proficiency, status, icon_name, icon_url, icon_fit, icon_position, image_url, planet_size, orbit_radius, orbit_angle, glow_intensity, related_skills_json, project_examples_json, is_featured, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         categoryId,
         name,
         sanitizeString(b.description, 400),
-        b.level === 'learning' ? 'learning' : 'core',
+        level,
+        learningStatus,
+        sanitizeString(b.proficiency, 40),
+        b.status === 'draft' ? 'draft' : 'published',
         sanitizeString(b.icon_name, 40) || 'code',
         sanitizeUrl(b.icon_url),
+        b.icon_fit === 'cover' ? 'cover' : 'contain',
+        sanitizeString(b.icon_position, 40) || 'center',
         sanitizeUrl(b.image_url),
+        clampFloat(b.planet_size, 0.5, 2.0, 1.05),
+        clampFloat(b.orbit_radius, 1.5, 7.5, 3.2),
+        clampFloat(b.orbit_angle, 0, 360, ((maxOrder + 1) * 65) % 360),
+        clampFloat(b.glow_intensity, 0.2, 2.0, 1.05),
+        JSON.stringify(cleanStrList(b.relatedSkills, 100)),
+        JSON.stringify(cleanStrList(b.projectExamples, 100)),
         b.isFeatured ? 1 : 0,
         maxOrder + 1,
         ts,
@@ -919,16 +996,33 @@ export function createApiRouter(): express.Router {
       res.status(400).json({ error: 'Skill ID and name required.' });
       return;
     }
+    const level = b.level === 'learning' ? 'learning' : 'core';
+    const learningStatus = VALID_LEARNING_STATUSES.has(String(b.learning_status || ''))
+      ? String(b.learning_status)
+      : level === 'learning'
+        ? 'Learning'
+        : 'Practicing';
     db.prepare(
-      `UPDATE skills SET category_id = ?, name = ?, description = ?, level = ?, icon_name = ?, icon_url = ?, image_url = ?, is_featured = ?, updated_at = ? WHERE id = ?`
+      `UPDATE skills SET category_id = ?, name = ?, description = ?, level = ?, learning_status = ?, proficiency = ?, status = ?, icon_name = ?, icon_url = ?, icon_fit = ?, icon_position = ?, image_url = ?, planet_size = ?, orbit_radius = ?, orbit_angle = ?, glow_intensity = ?, related_skills_json = ?, project_examples_json = ?, is_featured = ?, updated_at = ? WHERE id = ?`
     ).run(
       Number(b.category_id) || 1,
       name,
       sanitizeString(b.description, 400),
-      b.level === 'learning' ? 'learning' : 'core',
+      level,
+      learningStatus,
+      sanitizeString(b.proficiency, 40),
+      b.status === 'draft' ? 'draft' : 'published',
       sanitizeString(b.icon_name, 40) || 'code',
       sanitizeUrl(b.icon_url),
+      b.icon_fit === 'cover' ? 'cover' : 'contain',
+      sanitizeString(b.icon_position, 40) || 'center',
       sanitizeUrl(b.image_url),
+      clampFloat(b.planet_size, 0.5, 2.0, 1.05),
+      clampFloat(b.orbit_radius, 1.5, 7.5, 3.2),
+      clampFloat(b.orbit_angle, 0, 360, 0),
+      clampFloat(b.glow_intensity, 0.2, 2.0, 1.05),
+      JSON.stringify(cleanStrList(b.relatedSkills, 100)),
+      JSON.stringify(cleanStrList(b.projectExamples, 100)),
       b.isFeatured ? 1 : 0,
       nowIso(),
       id
@@ -1347,6 +1441,22 @@ export function createApiRouter(): express.Router {
     res.json({ ok: true, id: Number(r.lastInsertRowid) });
   });
 
+  router.put('/admin/education/reorder', (req: AuthedRequest, res: Response) => {
+    const ids: number[] = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isFinite) : [];
+    const stmt = db.prepare('UPDATE education_records SET sort_order = ?, updated_at = ? WHERE id = ?');
+    const ts = nowIso();
+    db.exec('BEGIN');
+    try {
+      ids.forEach((id, idx) => stmt.run(idx, ts, id));
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    writeAuditLog(req.adminUser!.email, 'EDUCATION_REORDERED', 'education', 'all', { count: ids.length }, getClientIp(req));
+    res.json({ ok: true });
+  });
+
   router.put('/admin/education/:id', (req: AuthedRequest, res: Response) => {
     const id = Number(req.params.id);
     const b = req.body || {};
@@ -1551,6 +1661,7 @@ export function createApiRouter(): express.Router {
       fs.writeFileSync(diskPath, check.cleanBuffer);
       const publicUrl = `/uploads/${folder}/${storedName}`;
       const ts = nowIso();
+      const dims = extractImageDimensions(check.ext, check.cleanBuffer);
 
       if (replaceId > 0) {
         const prev = db.prepare('SELECT * FROM media_files WHERE id = ?').get(replaceId) as
@@ -1563,19 +1674,54 @@ export function createApiRouter(): express.Router {
           }
         }
         db.prepare(
-          'UPDATE media_files SET filename = ?, original_name = ?, url = ?, mime_type = ?, size_bytes = ?, folder = ?, alt_text = ?, updated_at = ? WHERE id = ?'
-        ).run(storedName, rawName, publicUrl, check.mime, check.cleanBuffer.length, folder, altText || rawName, ts, replaceId);
+          'UPDATE media_files SET filename = ?, original_name = ?, url = ?, mime_type = ?, size_bytes = ?, width = ?, height = ?, folder = ?, alt_text = ?, updated_at = ? WHERE id = ?'
+        ).run(
+          storedName,
+          rawName,
+          publicUrl,
+          check.mime,
+          check.cleanBuffer.length,
+          dims.width,
+          dims.height,
+          folder,
+          altText || rawName,
+          ts,
+          replaceId
+        );
         writeAuditLog(req.adminUser!.email, 'MEDIA_REPLACED', 'media', String(replaceId), { url: publicUrl }, getClientIp(req));
-        res.json({ ok: true, id: replaceId, url: publicUrl, mime_type: check.mime });
+        res.json({
+          ok: true,
+          id: replaceId,
+          filename: storedName,
+          url: publicUrl,
+          mime_type: check.mime,
+          size_bytes: check.cleanBuffer.length,
+          width: dims.width,
+          height: dims.height,
+          folder,
+          alt_text: altText || rawName
+        });
         return;
       }
 
       const r = db
         .prepare(
-          `INSERT INTO media_files (filename, original_name, url, mime_type, size_bytes, folder, alt_text, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO media_files (filename, original_name, url, mime_type, size_bytes, width, height, folder, alt_text, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(storedName, rawName, publicUrl, check.mime, check.cleanBuffer.length, folder, altText || baseStem, ts, ts);
+        .run(
+          storedName,
+          rawName,
+          publicUrl,
+          check.mime,
+          check.cleanBuffer.length,
+          dims.width,
+          dims.height,
+          folder,
+          altText || baseStem,
+          ts,
+          ts
+        );
 
       writeAuditLog(req.adminUser!.email, 'MEDIA_UPLOADED', 'media', String(r.lastInsertRowid), { url: publicUrl, folder }, getClientIp(req));
       res.json({
@@ -1585,6 +1731,8 @@ export function createApiRouter(): express.Router {
         url: publicUrl,
         mime_type: check.mime,
         size_bytes: check.cleanBuffer.length,
+        width: dims.width,
+        height: dims.height,
         folder,
         alt_text: altText || baseStem
       });
@@ -1616,14 +1764,24 @@ export function createApiRouter(): express.Router {
       return;
     }
     const row = db.prepare('SELECT url FROM media_files WHERE id = ?').get(id) as { url: string } | undefined;
-    if (row && row.url.startsWith('/uploads/')) {
-      const disk = path.resolve(UPLOADS_DIR, row.url.replace(/^\/uploads\//, ''));
-      if (disk.startsWith(UPLOADS_DIR) && fs.existsSync(disk)) {
-        fs.unlinkSync(disk);
+    if (row) {
+      const usedBy = getMediaUsageMap()[row.url] || [];
+      if (usedBy.length > 0 && req.query.force !== '1') {
+        res.status(409).json({
+          error: `This file is currently referenced by ${usedBy.length} item(s). Confirm force deletion to proceed.`,
+          usedBy
+        });
+        return;
+      }
+      if (row.url.startsWith('/uploads/')) {
+        const disk = path.resolve(UPLOADS_DIR, row.url.replace(/^\/uploads\//, ''));
+        if (disk.startsWith(UPLOADS_DIR) && fs.existsSync(disk)) {
+          fs.unlinkSync(disk);
+        }
       }
     }
     db.prepare('DELETE FROM media_files WHERE id = ?').run(id);
-    writeAuditLog(req.adminUser!.email, 'MEDIA_DELETED', 'media', String(id), { url: row?.url || '' }, getClientIp(req));
+    writeAuditLog(req.adminUser!.email, 'MEDIA_DELETED', 'media', String(id), { url: row?.url || '', force: req.query.force === '1' }, getClientIp(req));
     res.json({ ok: true });
   });
 
@@ -1656,6 +1814,50 @@ export function createApiRouter(): express.Router {
     }
     writeAuditLog(req.adminUser!.email, 'REVISION_RESTORED', 'revision', String(rev.version_num), {}, getClientIp(req));
     res.json({ ok: true, restoredVersion: rev.version_num, publishedMeta });
+  });
+
+  /* ----- Manual Production Build & Deployment ----- */
+  router.get('/admin/deploy/status', (_req: AuthedRequest, res: Response) => {
+    res.json(getDeployStatusSnapshot());
+  });
+
+  router.post('/admin/deploy/trigger', (req: AuthedRequest, res: Response) => {
+    const rawTarget = req.body?.target === 'preview-build' ? 'preview-build' : 'production';
+    const summary = sanitizeString(req.body?.summary, 280) || 'Manual CMS production deployment';
+    const publishBeforeBuild = req.body?.publishBeforeBuild !== false;
+    const runTypeCheck = req.body?.runTypeCheck !== false;
+
+    try {
+      const run = triggerManualDeploy({
+        actorEmail: req.adminUser!.email,
+        ip: getClientIp(req),
+        target: rawTarget,
+        summary,
+        publishBeforeBuild,
+        runTypeCheck
+      });
+      res.status(202).json({ ok: true, run });
+    } catch (err) {
+      if (err instanceof DeployConflictError) {
+        res.status(409).json({ error: err.message });
+        return;
+      }
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to start build.' });
+    }
+  });
+
+  router.get('/admin/deploy/runs/:id', (req: AuthedRequest, res: Response) => {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) {
+      res.status(400).json({ error: 'Invalid deployment run ID.' });
+      return;
+    }
+    const run = getDeployRunById(id);
+    if (!run) {
+      res.status(404).json({ error: 'Deployment run not found.' });
+      return;
+    }
+    res.json({ run });
   });
 
   /* ----- Database Backup & Restore ----- */

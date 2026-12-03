@@ -47,7 +47,11 @@ export interface ProfileSettings {
   aboutHandwriting: string;
   interests: string[];
   heroImage: string;
+  heroImageOriginal?: string;
+  heroImagePosition?: string;
   heroImageAlt: string;
+  syncProfileImageEverywhere?: boolean;
+  showNavAvatar?: boolean;
   polaroidImage: string;
   polaroidCaption: string;
   heroSticker: string;
@@ -105,6 +109,17 @@ export interface AppearanceSettings {
   showLanguageSwitcher: boolean;
 }
 
+export interface SkillsUniverseConfig {
+  starsEnabled: boolean;
+  orbitalRingsEnabled: boolean;
+  bloomEnabled: boolean;
+  connectionsEnabled: boolean;
+  radarGridEnabled: boolean;
+  particleBurstsEnabled: boolean;
+  autoRotate: boolean;
+  orbitSpeed: number;
+}
+
 export interface AnimationSettings {
   loaderEnabled: boolean;
   scrollReveal: boolean;
@@ -119,6 +134,7 @@ export interface AnimationSettings {
   animationSpeed: number;
   parallaxIntensity: number;
   glowIntensity: number;
+  skillsUniverse?: SkillsUniverseConfig;
 }
 
 export interface SeoSettings {
@@ -208,12 +224,21 @@ export interface ProjectItem {
   updated_at?: string;
 }
 
+export type GalaxyThemeType = 'programming' | 'web' | 'cs' | 'ai' | 'cyber' | 'design';
+export type SkillLearningStatus = 'Familiar' | 'Practicing' | 'Learning';
+
 export interface SkillCategoryItem {
   id: number;
   slug: string;
   name: string;
   subtitle: string;
   icon_name: string;
+  icon_url?: string;
+  galaxy_theme?: GalaxyThemeType;
+  accent_hex?: string;
+  orbit_radius?: number;
+  orbit_angle?: number;
+  connections?: string[];
   sort_order: number;
 }
 
@@ -223,9 +248,20 @@ export interface SkillItem {
   name: string;
   description: string;
   level: 'core' | 'learning';
+  learning_status?: SkillLearningStatus;
+  proficiency?: string;
+  status?: 'published' | 'draft';
   icon_name: string;
   icon_url: string;
+  icon_fit?: 'contain' | 'cover';
+  icon_position?: string;
   image_url: string;
+  planet_size?: number;
+  orbit_radius?: number;
+  orbit_angle?: number;
+  glow_intensity?: number;
+  relatedSkills?: string[];
+  projectExamples?: string[];
   isFeatured: boolean;
   sort_order: number;
 }
@@ -343,6 +379,8 @@ export interface MediaFileItem {
   url: string;
   mime_type: string;
   size_bytes: number;
+  width?: number;
+  height?: number;
   folder: string;
   alt_text: string;
   created_at: string;
@@ -403,10 +441,63 @@ export interface AdminStateData {
   languages: LanguageItem[];
   translations: TranslationItem[];
   mediaFiles: MediaFileItem[];
+  mediaUsage?: Record<string, string[]>;
   revisions: RevisionItem[];
   auditLogs: AuditLogItem[];
   users: AdminUser[];
   publishedMeta: { version_num: number; published_at: string; published_by: string } | null;
+}
+
+export interface DeployManifestInfo {
+  versionNum: number;
+  target: 'production' | 'preview-build';
+  summary: string;
+  builtAt: string;
+  builtBy: string;
+  bundleCount: number;
+  bundleBytes: number;
+  firebaseProjectId: string;
+  firestoreDatabaseId: string;
+  runUid: string;
+}
+
+export interface DeployBundleInfo {
+  ready: boolean;
+  hasIndexHtml: boolean;
+  hasAdminHtml: boolean;
+  fileCount: number;
+  totalBytes: number;
+  lastBuiltAt: string | null;
+  manifest: DeployManifestInfo | null;
+}
+
+export interface DeployRunItem {
+  id: number;
+  run_uid: string;
+  target: 'production' | 'preview-build';
+  summary: string;
+  published_version: number;
+  status: 'running' | 'succeeded' | 'failed';
+  publish_before_build: boolean;
+  typecheck_enabled: boolean;
+  duration_ms: number;
+  bundle_count: number;
+  bundle_bytes: number;
+  log_output: string;
+  error_message: string;
+  actor_email: string;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface DeployStatusResponse {
+  bundle: DeployBundleInfo;
+  publishedVersion: number;
+  publishedAt: string;
+  firebaseProjectId: string;
+  firestoreDatabaseId: string;
+  activeRun: DeployRunItem | null;
+  runs: DeployRunItem[];
 }
 
 export type AdminSectionId =
@@ -428,4 +519,5 @@ export type AdminSectionId =
   | 'animations'
   | 'seo'
   | 'revisions'
+  | 'deploy'
   | 'settings';

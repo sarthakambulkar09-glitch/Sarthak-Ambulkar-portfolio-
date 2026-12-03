@@ -1,9 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
   Copy,
+  Crop,
   FileText,
   Globe,
   Image as ImageIcon,
@@ -20,6 +22,7 @@ import {
   Upload
 } from 'lucide-react';
 import { apiRequest, ApiError, formatBytes, uploadMediaFile } from '../api';
+import { ImageEditorModal } from './ImageEditorModal';
 import type {
   AnimationSettings,
   AppearanceSettings,
@@ -113,6 +116,11 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({ typography, on
   const [form, setForm] = useState<TypographySettings>({ ...typography });
   const [saving, setSaving] = useState(false);
   const [uploadingFont, setUploadingFont] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    setForm({ ...typography });
+  }, [typography]);
 
   const fontChoices = useMemo(() => {
     const customNames = (form.customFonts || []).map((f) => f.name);
@@ -122,6 +130,7 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({ typography, on
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setErr('');
     try {
       await apiRequest('/api/admin/settings/typography', {
         method: 'PUT',
@@ -129,6 +138,8 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({ typography, on
       });
       await onRefresh();
       onNotify('Typography tokens & presets saved.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save typography settings.');
     } finally {
       setSaving(false);
     }
@@ -138,6 +149,7 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({ typography, on
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingFont(true);
+    setErr('');
     try {
       const uploaded = await uploadMediaFile(file, 'fonts');
       const familyName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9 _-]/g, '');
@@ -145,8 +157,11 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({ typography, on
       setForm({ ...form, customFonts: nextFonts, headingFont: familyName });
       await onRefresh();
       onNotify(`Uploaded custom font "${familyName}". Click Save Typography to apply.`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Font upload failed.');
     } finally {
       setUploadingFont(false);
+      e.target.value = '';
     }
   };
 
@@ -164,6 +179,8 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({ typography, on
           {saving ? 'Saving...' : 'Save Typography'}
         </button>
       </div>
+
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
 
       {/* 5 Presets */}
       <div className="cms-card p-5 space-y-3">
@@ -439,6 +456,7 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
   const [newNative, setNewNative] = useState('');
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
 
   const translatableRows = useMemo(() => {
     const rows: Array<{ key: string; entity_type: string; entity_id: string; field_key: string; label: string; original: string }> = [
@@ -512,18 +530,24 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
   }, [translations, selectedLang]);
 
   const addLang = async (code: string, name: string, nativeName: string) => {
-    await apiRequest('/api/admin/languages', {
-      method: 'POST',
-      body: JSON.stringify({ code, name, native_name: nativeName })
-    });
-    await onRefresh();
-    setSelectedLang(code);
-    onNotify(`Added language ${name} (${code}).`);
+    setErr('');
+    try {
+      await apiRequest('/api/admin/languages', {
+        method: 'POST',
+        body: JSON.stringify({ code, name, native_name: nativeName })
+      });
+      await onRefresh();
+      setSelectedLang(code);
+      onNotify(`Added language ${name} (${code}).`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to add language.');
+    }
   };
 
   const saveTranslations = async () => {
     if (selectedLang === 'en') return;
     setSaving(true);
+    setErr('');
     try {
       const entries = translatableRows.map((row) => ({
         lang_code: selectedLang,
@@ -539,6 +563,8 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
       setDraftValues({});
       await onRefresh();
       onNotify(`Saved ${selectedLang.toUpperCase()} translations without modifying English source.`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save translations.');
     } finally {
       setSaving(false);
     }
@@ -552,6 +578,8 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
           Add languages cleanly in the separate translation layer without overwriting your original English content.
         </p>
       </div>
+
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
 
       {/* Add & Switch Languages */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -581,12 +609,17 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await apiRequest(`/api/admin/languages/${lang.code}`, {
-                            method: 'PUT',
-                            body: JSON.stringify({ isDefault: true })
-                          });
-                          await onRefresh();
-                          onNotify(`${lang.name} set as default language.`);
+                          setErr('');
+                          try {
+                            await apiRequest(`/api/admin/languages/${lang.code}`, {
+                              method: 'PUT',
+                              body: JSON.stringify({ isDefault: true })
+                            });
+                            await onRefresh();
+                            onNotify(`${lang.name} set as default language.`);
+                          } catch (e2) {
+                            setErr(e2 instanceof ApiError ? e2.message : 'Unable to set default language.');
+                          }
                         }}
                         className="cms-btn cms-btn-secondary text-xs"
                       >
@@ -596,11 +629,16 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        await apiRequest(`/api/admin/languages/${lang.code}`, {
-                          method: 'PUT',
-                          body: JSON.stringify({ isActive: !lang.isActive })
-                        });
-                        await onRefresh();
+                        setErr('');
+                        try {
+                          await apiRequest(`/api/admin/languages/${lang.code}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ isActive: !lang.isActive })
+                          });
+                          await onRefresh();
+                        } catch (e2) {
+                          setErr(e2 instanceof ApiError ? e2.message : 'Unable to update language status.');
+                        }
                       }}
                       className="cms-btn cms-btn-secondary text-xs"
                     >
@@ -610,8 +648,15 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await apiRequest(`/api/admin/languages/${lang.code}`, { method: 'DELETE' });
-                          await onRefresh();
+                          setErr('');
+                          try {
+                            await apiRequest(`/api/admin/languages/${lang.code}`, { method: 'DELETE' });
+                            if (selectedLang === lang.code) setSelectedLang('en');
+                            await onRefresh();
+                            onNotify(`Removed language ${lang.name}.`);
+                          } catch (e2) {
+                            setErr(e2 instanceof ApiError ? e2.message : 'Unable to remove language.');
+                          }
                         }}
                         className="cms-btn cms-btn-danger p-1.5"
                       >
@@ -733,20 +778,37 @@ export const LanguagesPanel: React.FC<LanguagesPanelProps> = ({
 /* ============================================================================
    SECTION 13: MEDIA LIBRARY MANAGER
    ============================================================================ */
+const MEDIA_FOLDERS = [
+  { id: 'profile', label: 'Profile Images' },
+  { id: 'projects', label: 'Project Images' },
+  { id: 'screenshots', label: 'Project Screenshots' },
+  { id: 'skills', label: 'Skill Icons' },
+  { id: 'certifications', label: 'Certificates' },
+  { id: 'journey', label: 'Journey Images' },
+  { id: 'achievements', label: 'Achievement Images' },
+  { id: 'fonts', label: 'Custom Fonts' },
+  { id: 'general', label: 'Other Media' }
+];
+
 interface MediaPanelProps {
   mediaFiles: MediaFileItem[];
+  mediaUsage?: Record<string, string[]>;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
-export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, onNotify }) => {
+export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, mediaUsage = {}, onRefresh, onNotify }) => {
   const [folder, setFolder] = useState('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'images' | 'icons' | 'documents' | 'unused'>('all');
   const [uploadFolder, setUploadFolder] = useState('general');
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<MediaFileItem | null>(null);
+  const [cropTarget, setCropTarget] = useState<MediaFileItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ item: MediaFileItem; usedBy: string[] } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [replaceTargetId, setReplaceTargetId] = useState<number>(0);
 
@@ -754,10 +816,20 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, o
     const q = search.trim().toLowerCase();
     return mediaFiles.filter((m) => {
       if (folder !== 'all' && m.folder !== folder) return false;
+      const usedBy = mediaUsage[m.url] || [];
+      if (typeFilter === 'images' && !m.mime_type.startsWith('image/')) return false;
+      if (typeFilter === 'icons' && m.folder !== 'skills' && m.mime_type !== 'image/svg+xml') return false;
+      if (typeFilter === 'documents' && m.mime_type.startsWith('image/')) return false;
+      if (typeFilter === 'unused' && usedBy.length > 0) return false;
       if (!q) return true;
-      return m.original_name.toLowerCase().includes(q) || m.alt_text.toLowerCase().includes(q);
+      return (
+        m.original_name.toLowerCase().includes(q) ||
+        m.alt_text.toLowerCase().includes(q) ||
+        m.url.toLowerCase().includes(q) ||
+        usedBy.some((u) => u.toLowerCase().includes(q))
+      );
     });
-  }, [mediaFiles, folder, search]);
+  }, [mediaFiles, mediaUsage, folder, typeFilter, search]);
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -776,27 +848,42 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, o
     }
   };
 
+  const confirmDeleteMedia = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const qs = deleteTarget.usedBy.length > 0 ? '?force=1' : '';
+      await apiRequest(`/api/admin/media/${deleteTarget.item.id}${qs}`, { method: 'DELETE' });
+      await onRefresh();
+      onNotify(`Deleted "${deleteTarget.item.original_name}".`);
+      setDeleteTarget(null);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Unable to delete file.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl uppercase tracking-wide">Media Library</h2>
+          <h2 className="font-display text-2xl uppercase tracking-wide">Global Media Library</h2>
           <p className="text-sm text-[#9AA2AE]">
-            Securely upload JPG, PNG, WebP, SVG, PDF certificates, and custom fonts with magic-byte verification.
+            Organize portfolio photos, project screenshots, skill icons, and certificates with usage tracking and non-destructive image cropping.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             className="cms-select w-auto text-xs"
             value={uploadFolder}
             onChange={(e) => setUploadFolder(e.target.value)}
           >
-            <option value="general">Upload to: general</option>
-            <option value="profile">Upload to: profile</option>
-            <option value="projects">Upload to: projects</option>
-            <option value="skills">Upload to: skills</option>
-            <option value="certifications">Upload to: certifications</option>
-            <option value="fonts">Upload to: fonts</option>
+            {MEDIA_FOLDERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                Upload to: {f.label}
+              </option>
+            ))}
           </select>
           <label className="cms-btn cms-btn-primary">
             <Upload className="w-4 h-4" />
@@ -820,19 +907,32 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, o
           <Search className="w-4 h-4 text-[#9AA2AE] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             className="cms-input pl-9"
-            placeholder="Search uploaded files..."
+            placeholder="Search files, alt text, or where used..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(['all', 'images', 'icons', 'documents', 'unused'] as const).map((tf) => (
+            <button
+              key={tf}
+              type="button"
+              onClick={() => setTypeFilter(tf)}
+              className={`cms-btn py-1.5 px-2.5 text-xs capitalize ${
+                typeFilter === tf ? 'cms-btn-primary' : 'cms-btn-secondary'
+              }`}
+            >
+              {tf}
+            </button>
+          ))}
+        </div>
         <select className="cms-select w-auto" value={folder} onChange={(e) => setFolder(e.target.value)}>
           <option value="all">All Folders</option>
-          <option value="profile">profile</option>
-          <option value="projects">projects</option>
-          <option value="skills">skills</option>
-          <option value="certifications">certifications</option>
-          <option value="fonts">fonts</option>
-          <option value="general">general</option>
+          {MEDIA_FOLDERS.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -843,99 +943,146 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, o
         onChange={async (e) => {
           const f = e.target.files?.[0];
           if (!f || !replaceTargetId) return;
+          setErr('');
           try {
-            await uploadMediaFile(f, uploadFolder, '', replaceTargetId);
+            const targetItem = mediaFiles.find((m) => m.id === replaceTargetId);
+            await uploadMediaFile(f, targetItem?.folder || uploadFolder, targetItem?.alt_text || '', replaceTargetId);
             await onRefresh();
             onNotify('Asset file replaced cleanly.');
           } catch (e2) {
             setErr(e2 instanceof ApiError ? e2.message : 'Replace failed.');
+          } finally {
+            if (replaceInputRef.current) replaceInputRef.current.value = '';
           }
         }}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {filtered.map((m) => {
-          const isImg = m.mime_type.startsWith('image/');
-          return (
-            <div key={m.id} className="cms-card p-3 space-y-2.5 flex flex-col">
-              <div className="aspect-[16/10] rounded bg-[#08090C] overflow-hidden grid place-items-center border border-white/5">
-                {isImg ? (
-                  <img src={m.url} alt={m.alt_text || m.original_name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="text-center p-3">
-                    <FileText className="w-8 h-8 mx-auto text-[#9AA2AE] mb-1" />
-                    <span className="text-[11px] font-mono-code text-[#9AA2AE]">{m.mime_type}</span>
-                  </div>
-                )}
+      {filtered.length === 0 ? (
+        <div className="cms-card p-10 text-center text-sm text-[#9AA2AE]">
+          No media assets match your current filters.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {filtered.map((m) => {
+            const isImg = m.mime_type.startsWith('image/');
+            const canCrop = isImg && m.mime_type !== 'image/svg+xml';
+            const usedBy = mediaUsage[m.url] || [];
+            const uploadedDate = m.created_at ? new Date(m.created_at).toLocaleDateString() : '';
+            return (
+              <div key={m.id} className="cms-card p-3 space-y-2.5 flex flex-col">
+                <div className="relative aspect-[16/10] rounded bg-[#08090C] overflow-hidden grid place-items-center border border-white/5">
+                  {isImg ? (
+                    <img src={m.url} alt={m.alt_text || m.original_name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="text-center p-3">
+                      <FileText className="w-8 h-8 mx-auto text-[#9AA2AE] mb-1" />
+                      <span className="text-[11px] font-mono-code text-[#9AA2AE]">{m.mime_type}</span>
+                    </div>
+                  )}
+                  <span
+                    className={`absolute top-1.5 right-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                      usedBy.length > 0
+                        ? 'bg-emerald-500/85 text-white'
+                        : 'bg-black/75 text-[#CBD2DC] border border-white/15'
+                    }`}
+                    title={usedBy.length > 0 ? usedBy.join('\n') : 'Not currently referenced in any section'}
+                  >
+                    {usedBy.length > 0 ? `Used (${usedBy.length})` : 'Unused'}
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold truncate">{m.original_name}</p>
+                  <p className="text-[11px] text-[#9AA2AE] truncate">{m.alt_text || 'No alt text'}</p>
+                  <p className="text-[11px] font-mono-code text-[#9AA2AE] mt-1">
+                    {m.folder} &middot; {formatBytes(m.size_bytes)}
+                    {m.width && m.height ? ` · ${m.width}×${m.height}` : ''}
+                  </p>
+                  <p className="text-[10px] text-[#9AA2AE] mt-0.5 truncate">
+                    {m.mime_type} {uploadedDate ? `· ${uploadedDate}` : ''}
+                  </p>
+                  {usedBy.length > 0 && (
+                    <p className="text-[10px] text-emerald-300 mt-1 truncate" title={usedBy.join(', ')}>
+                      Used in: {usedBy[0]}
+                      {usedBy.length > 1 ? ` +${usedBy.length - 1}` : ''}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (navigator.clipboard) {
+                        await navigator.clipboard.writeText(m.url);
+                        setCopiedId(m.id);
+                        window.setTimeout(() => setCopiedId(null), 1600);
+                      }
+                    }}
+                    className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
+                    title="Copy asset URL"
+                  >
+                    {copiedId === m.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    URL
+                  </button>
+                  {canCrop && (
+                    <button
+                      type="button"
+                      onClick={() => setCropTarget(m)}
+                      className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
+                      title="Crop & reposition copy"
+                    >
+                      <Crop className="w-3 h-3 text-[#DC263B]" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ ...m })}
+                    className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplaceTargetId(m.id);
+                      replaceInputRef.current?.click();
+                    }}
+                    className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
+                    title="Replace underlying file"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ item: m, usedBy })}
+                    className="cms-btn cms-btn-danger py-1 px-2 text-[11px] ml-auto"
+                    title="Delete asset"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold truncate">{m.original_name}</p>
-                <p className="text-[11px] text-[#9AA2AE] truncate">{m.alt_text || 'No alt text'}</p>
-                <p className="text-[11px] font-mono-code text-[#9AA2AE] mt-1">
-                  {m.folder} &middot; {formatBytes(m.size_bytes)}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (navigator.clipboard) {
-                      await navigator.clipboard.writeText(m.url);
-                      setCopiedId(m.id);
-                      window.setTimeout(() => setCopiedId(null), 1600);
-                    }
-                  }}
-                  className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
-                >
-                  {copiedId === m.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  URL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditing({ ...m })}
-                  className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReplaceTargetId(m.id);
-                    replaceInputRef.current?.click();
-                  }}
-                  className="cms-btn cms-btn-secondary py-1 px-2 text-[11px]"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await apiRequest(`/api/admin/media/${m.id}`, { method: 'DELETE' });
-                    await onRefresh();
-                    onNotify(`Deleted "${m.original_name}".`);
-                  }}
-                  className="cms-btn cms-btn-danger py-1 px-2 text-[11px] ml-auto"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await apiRequest(`/api/admin/media/${editing.id}`, {
-                method: 'PUT',
-                body: JSON.stringify(editing)
-              });
-              await onRefresh();
-              setEditing(null);
-              onNotify('Updated asset metadata.');
+              setErr('');
+              try {
+                await apiRequest(`/api/admin/media/${editing.id}`, {
+                  method: 'PUT',
+                  body: JSON.stringify(editing)
+                });
+                await onRefresh();
+                setEditing(null);
+                onNotify('Updated asset metadata.');
+              } catch (e2) {
+                setErr(e2 instanceof ApiError ? e2.message : 'Unable to update asset metadata.');
+              }
             }}
             className="cms-card w-full max-w-md p-6 space-y-4 border border-white/15"
           >
@@ -963,12 +1110,11 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, o
                 value={editing.folder}
                 onChange={(e) => setEditing({ ...editing, folder: e.target.value })}
               >
-                <option value="general">general</option>
-                <option value="profile">profile</option>
-                <option value="projects">projects</option>
-                <option value="skills">skills</option>
-                <option value="certifications">certifications</option>
-                <option value="fonts">fonts</option>
+                {MEDIA_FOLDERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="flex justify-end gap-2">
@@ -982,6 +1128,70 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({ mediaFiles, onRefresh, o
           </form>
         </div>
       )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="cms-card w-full max-w-md p-6 space-y-4 border border-[#DC263B]/50">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-[#DC263B] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-display text-lg uppercase">Delete Media Asset?</h3>
+                <p className="text-xs text-[#CBD2DC] mt-1">
+                  File: <strong>{deleteTarget.item.original_name}</strong>
+                </p>
+              </div>
+            </div>
+
+            {deleteTarget.usedBy.length > 0 ? (
+              <div className="rounded border border-[#DC263B]/45 bg-[#DC263B]/10 p-3 space-y-1.5">
+                <p className="text-xs font-semibold text-[#FFB3BB]">
+                  Warning: This asset is currently in use ({deleteTarget.usedBy.length} reference{deleteTarget.usedBy.length > 1 ? 's' : ''}):
+                </p>
+                <ul className="text-[11px] text-[#FFD5DA] list-disc pl-4 space-y-0.5 max-h-28 overflow-y-auto">
+                  {deleteTarget.usedBy.map((ref, idx) => (
+                    <li key={idx}>{ref}</li>
+                  ))}
+                </ul>
+                <p className="text-[11px] text-[#CBD2DC] pt-1">
+                  Deleting it may leave broken images until replaced in those sections.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-[#9AA2AE]">
+                This asset is not currently referenced by any portfolio item. Deleting it permanently removes the file from storage.
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setDeleteTarget(null)} className="cms-btn cms-btn-secondary">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmDeleteMedia}
+                className="cms-btn cms-btn-danger"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deleting ? 'Deleting...' : deleteTarget.usedBy.length > 0 ? 'Delete Anyway' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ImageEditorModal
+        open={Boolean(cropTarget)}
+        imageUrl={cropTarget?.url || ''}
+        altText={cropTarget?.alt_text || cropTarget?.original_name || ''}
+        defaultFolder={cropTarget?.folder || 'general'}
+        title={`Crop Copy: ${cropTarget?.original_name || ''}`}
+        onClose={() => setCropTarget(null)}
+        onMediaUploaded={onRefresh}
+        onSaved={(newUrl) => {
+          onNotify(`Saved cropped copy to Media Library (${newUrl}).`);
+        }}
+      />
     </div>
   );
 };
@@ -1014,9 +1224,15 @@ interface ThemePanelProps {
 export const ThemePanel: React.FC<ThemePanelProps> = ({ appearance, onRefresh, onNotify }) => {
   const [form, setForm] = useState<AppearanceSettings>({ ...appearance });
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    setForm({ ...appearance });
+  }, [appearance]);
 
   const save = async (next: AppearanceSettings = form) => {
     setSaving(true);
+    setErr('');
     try {
       await apiRequest('/api/admin/settings/appearance', {
         method: 'PUT',
@@ -1024,6 +1240,8 @@ export const ThemePanel: React.FC<ThemePanelProps> = ({ appearance, onRefresh, o
       });
       await onRefresh();
       onNotify('Theme & visual tokens saved.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save theme settings.');
     } finally {
       setSaving(false);
     }
@@ -1055,6 +1273,8 @@ export const ThemePanel: React.FC<ThemePanelProps> = ({ appearance, onRefresh, o
           </button>
         </div>
       </div>
+
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="cms-card p-5 space-y-4">
@@ -1178,10 +1398,16 @@ interface AnimationsPanelProps {
 export const AnimationsPanel: React.FC<AnimationsPanelProps> = ({ animations, onRefresh, onNotify }) => {
   const [form, setForm] = useState<AnimationSettings>({ ...animations });
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    setForm({ ...animations });
+  }, [animations]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setErr('');
     try {
       await apiRequest('/api/admin/settings/animations', {
         method: 'PUT',
@@ -1189,6 +1415,8 @@ export const AnimationsPanel: React.FC<AnimationsPanelProps> = ({ animations, on
       });
       await onRefresh();
       onNotify('Portfolio animation controls updated.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save animation controls.');
     } finally {
       setSaving(false);
     }
@@ -1221,6 +1449,8 @@ export const AnimationsPanel: React.FC<AnimationsPanelProps> = ({ animations, on
           {saving ? 'Saving...' : 'Save Animation Controls'}
         </button>
       </div>
+
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {toggles.map(([key, title, desc]) => (
@@ -1304,15 +1534,27 @@ export const SeoNavPanel: React.FC<SeoNavPanelProps> = ({
   const [seoForm, setSeoForm] = useState<SeoSettings>({ ...seo });
   const [navForm, setNavForm] = useState<NavigationSettings>({ ...navigation, items: [...(navigation.items || [])] });
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    setSeoForm({ ...seo });
+  }, [seo]);
+
+  useEffect(() => {
+    setNavForm({ ...navigation, items: [...(navigation.items || [])] });
+  }, [navigation]);
 
   const saveAll = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setErr('');
     try {
       await apiRequest('/api/admin/settings/seo', { method: 'PUT', body: JSON.stringify(seoForm) });
       await apiRequest('/api/admin/settings/navigation', { method: 'PUT', body: JSON.stringify(navForm) });
       await onRefresh();
       onNotify('SEO metadata & Navigation settings saved.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save SEO & Navigation settings.');
     } finally {
       setSaving(false);
     }
@@ -1341,6 +1583,8 @@ export const SeoNavPanel: React.FC<SeoNavPanelProps> = ({
           {saving ? 'Saving...' : 'Save SEO & Navigation'}
         </button>
       </div>
+
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="cms-card p-5 space-y-4">

@@ -6,23 +6,30 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Eye,
   EyeOff,
   FilePlus2,
   FolderGit2,
+  GraduationCap,
   History,
   Image as ImageIcon,
   Layers,
+  LayoutTemplate,
+  Rocket,
   RotateCcw,
   Save,
   Sparkles,
+  Trophy,
   UploadCloud
 } from 'lucide-react';
 import { apiRequest, ApiError, formatDateTime } from '../api';
 import type {
+  AchievementItem,
   AdminOverviewData,
   AdminSectionId,
+  CertificationItem,
+  EducationItem,
+  ExperienceItem,
   PageItem,
   RevisionItem
 } from '../types';
@@ -32,22 +39,81 @@ import type {
    ============================================================================ */
 interface OverviewProps {
   overview: AdminOverviewData | null;
+  pages?: PageItem[];
+  experience?: ExperienceItem[];
+  achievements?: AchievementItem[];
+  certifications?: CertificationItem[];
+  education?: EducationItem[];
   onNavigate: (sec: AdminSectionId) => void;
   onOpenPublish: () => void;
+  onOpenPreview?: (hash?: string) => void;
+  onRefresh?: () => Promise<void>;
+  onNotify?: (msg: string) => void;
 }
 
-export const OverviewPanel: React.FC<OverviewProps> = ({ overview, onNavigate, onOpenPublish }) => {
+export const OverviewPanel: React.FC<OverviewProps> = ({
+  overview,
+  pages = [],
+  experience = [],
+  achievements = [],
+  certifications = [],
+  education = [],
+  onNavigate,
+  onOpenPublish,
+  onOpenPreview,
+  onRefresh,
+  onNotify
+}) => {
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [err, setErr] = useState('');
+
   const counts = overview?.counts;
   const cards = [
     { label: 'Total Projects', value: counts?.totalProjects ?? 0, sub: 'All portfolio builds', sec: 'projects' as AdminSectionId },
     { label: 'Published Projects', value: counts?.publishedProjects ?? 0, sub: 'Live on public site', sec: 'projects' as AdminSectionId, accent: true },
     { label: 'Draft Projects', value: counts?.draftProjects ?? 0, sub: 'Staged in workspace', sec: 'projects' as AdminSectionId },
     { label: 'Total Skills', value: counts?.totalSkills ?? 0, sub: 'Core & learning items', sec: 'skills' as AdminSectionId },
-    { label: 'Certifications', value: counts?.totalCertifications ?? 0, sub: 'Verified credentials', sec: 'certifications' as AdminSectionId },
+    { label: 'Experience Entries', value: counts?.totalExperience ?? experience.length, sub: 'Roles & internships', sec: 'experience' as AdminSectionId },
+    { label: 'Achievements', value: counts?.totalAchievements ?? achievements.length, sub: 'Honors & awards', sec: 'achievements' as AdminSectionId },
+    { label: 'Certifications', value: counts?.totalCertifications ?? certifications.length, sub: 'Verified credentials', sec: 'certifications' as AdminSectionId },
+    { label: 'Education', value: counts?.totalEducation ?? education.length, sub: 'Academic records', sec: 'education' as AdminSectionId },
     { label: 'Journey Milestones', value: counts?.totalMilestones ?? 0, sub: '3D staircase steps', sec: 'journey' as AdminSectionId },
-    { label: 'Experience Entries', value: counts?.totalExperience ?? 0, sub: 'Roles & internships', sec: 'experience' as AdminSectionId },
     { label: 'Media Assets', value: counts?.totalMedia ?? 0, sub: 'Images, PDFs & fonts', sec: 'media' as AdminSectionId }
   ];
+
+  const careerSlugs: Array<{
+    slug: 'experience' | 'achievements' | 'certifications';
+    sectionId: AdminSectionId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { slug: 'experience', sectionId: 'experience', label: 'Experience', icon: Briefcase },
+    { slug: 'achievements', sectionId: 'achievements', label: 'Achievements', icon: Trophy },
+    { slug: 'certifications', sectionId: 'certifications', label: 'Certifications', icon: Award }
+  ];
+
+  const careerPages = careerSlugs.map((meta) => ({
+    ...meta,
+    page: pages.find((p) => p.slug === meta.slug) || null
+  }));
+  const visibleCareerPages = careerPages.filter((c) => Boolean(c.page?.isVisible));
+
+  const toggleCareerPageVisibility = async (page: PageItem) => {
+    setTogglingId(page.id);
+    setErr('');
+    try {
+      await apiRequest(`/api/admin/pages/${page.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...page, isVisible: !page.isVisible })
+      });
+      if (onRefresh) await onRefresh();
+      onNotify?.(`${page.title} ${!page.isVisible ? 'is now visible' : 'is now hidden'} on portfolio and dashboard.`);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Unable to update page visibility.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -59,10 +125,14 @@ export const OverviewPanel: React.FC<OverviewProps> = ({ overview, onNavigate, o
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <a href="/?cmsPreview=1" target="_blank" rel="noopener noreferrer" className="cms-btn cms-btn-secondary">
-            <ExternalLink className="w-4 h-4" />
+          <button type="button" onClick={() => onOpenPreview?.('#home')} className="cms-btn cms-btn-secondary">
+            <Eye className="w-4 h-4 text-[#DC263B]" />
             Preview Live Draft
-          </a>
+          </button>
+          <button type="button" onClick={() => onNavigate('deploy')} className="cms-btn cms-btn-secondary">
+            <Rocket className="w-4 h-4 text-[#DC263B]" />
+            Deploy Build
+          </button>
           <button type="button" onClick={onOpenPublish} className="cms-btn cms-btn-primary">
             <UploadCloud className="w-4 h-4" />
             Publish Changes (v{(overview?.publishedVersion || 1) + 1})
@@ -70,8 +140,14 @@ export const OverviewPanel: React.FC<OverviewProps> = ({ overview, onNavigate, o
         </div>
       </div>
 
+      {err && (
+        <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 px-3.5 py-2 text-xs text-[#FFB3BB]">
+          {err}
+        </div>
+      )}
+
       {/* Live Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {cards.map((c) => (
           <button
             key={c.label}
@@ -86,6 +162,171 @@ export const OverviewPanel: React.FC<OverviewProps> = ({ overview, onNavigate, o
             <p className="text-[11px] text-[#9AA2AE] mt-1">{c.sub}</p>
           </button>
         ))}
+      </div>
+
+      {/* Visible Experience, Achievements & Certifications Pages */}
+      <div className="cms-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-base uppercase tracking-wide text-[#F5F7FA]">
+              Experience, Achievements &amp; Certifications Pages
+            </h3>
+            <p className="text-xs text-[#9AA2AE]">
+              Pages marked <strong>Visible</strong> in Pages &amp; Sections appear below with live entry summaries.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {careerPages.map(({ slug, label, icon: Icon, page }) => {
+              const isVis = Boolean(page?.isVisible);
+              return (
+                <button
+                  key={slug}
+                  type="button"
+                  disabled={!page || togglingId === page.id}
+                  onClick={() => page && toggleCareerPageVisibility(page)}
+                  className={`cms-btn py-1.5 px-2.5 text-xs ${isVis ? 'cms-btn-primary' : 'cms-btn-secondary'}`}
+                  title={isVis ? `Hide ${label} page` : `Show ${label} page`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}:</span>
+                  <span>{isVis ? 'Visible' : 'Hidden'}</span>
+                  {isVis ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3 opacity-70" />}
+                </button>
+              );
+            })}
+            <button type="button" onClick={() => onNavigate('pages')} className="cms-btn cms-btn-secondary py-1.5 px-2.5 text-xs">
+              <LayoutTemplate className="w-3.5 h-3.5 text-[#DC263B]" /> Page Settings
+            </button>
+          </div>
+        </div>
+
+        {visibleCareerPages.length === 0 ? (
+          <div className="cms-subcard p-5 text-center space-y-2">
+            <p className="text-xs text-[#CBD2DC]">
+              Experience, Achievements, and Certifications pages are currently set to <strong>Hidden</strong>.
+            </p>
+            <p className="text-[11px] text-[#9AA2AE]">
+              Click any toggle above (or enable them in Pages &amp; Sections) to make them visible on your Dashboard Overview and public portfolio.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {visibleCareerPages.map(({ slug, sectionId, label, icon: Icon, page }) => {
+              if (!page) return null;
+              const items =
+                slug === 'experience'
+                  ? experience
+                  : slug === 'achievements'
+                  ? achievements
+                  : certifications;
+
+              return (
+                <div key={slug} className="cms-subcard p-4 flex flex-col justify-between gap-4 border border-white/10">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Icon className="w-4 h-4 text-[#DC263B] shrink-0" />
+                          <h4 className="font-display text-sm uppercase tracking-wide text-[#F5F7FA] truncate">
+                            {page.title || label}
+                          </h4>
+                          <span className="text-[10px] font-mono-code text-emerald-400">Visible</span>
+                        </div>
+                        <p className="text-[11px] font-mono-code text-[#9AA2AE] mt-0.5">
+                          /{page.slug} &middot; {page.status}
+                        </p>
+                      </div>
+                      <span className="text-xs font-mono-code text-[#DC263B] shrink-0">
+                        {items.length} {items.length === 1 ? 'item' : 'items'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold text-[#F5F7FA]">{page.hero_title || page.title}</p>
+                      {page.hero_subtitle && (
+                        <p className="text-[11px] text-[#DC263B] mt-0.5">{page.hero_subtitle}</p>
+                      )}
+                      {page.description && (
+                        <p className="text-xs text-[#9AA2AE] mt-1 line-clamp-2">{page.description}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2 border-t border-white/10 pt-2.5">
+                      {slug === 'experience' &&
+                        experience.slice(0, 3).map((item) => (
+                          <div key={item.id} className="rounded bg-[#08090C]/70 px-2.5 py-2 border border-white/5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#F5F7FA] truncate">{item.role}</span>
+                              <span className="text-[10px] text-[#9AA2AE] shrink-0">{item.status}</span>
+                            </div>
+                            <p className="text-[11px] text-[#9AA2AE] truncate">
+                              {item.organization}{item.date_range ? ` · ${item.date_range}` : ''}
+                            </p>
+                          </div>
+                        ))}
+                      {slug === 'achievements' &&
+                        achievements.slice(0, 3).map((item) => (
+                          <div key={item.id} className="rounded bg-[#08090C]/70 px-2.5 py-2 border border-white/5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#F5F7FA] truncate">{item.title}</span>
+                              <span className="text-[10px] text-[#9AA2AE] shrink-0">{item.status}</span>
+                            </div>
+                            <p className="text-[11px] text-[#9AA2AE] truncate">
+                              {item.issuer_or_event || item.category}{item.date_label ? ` · ${item.date_label}` : ''}
+                            </p>
+                          </div>
+                        ))}
+                      {slug === 'certifications' &&
+                        certifications.slice(0, 3).map((item) => (
+                          <div key={item.id} className="rounded bg-[#08090C]/70 px-2.5 py-2 border border-white/5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#F5F7FA] truncate">{item.name}</span>
+                              <span className="text-[10px] text-[#9AA2AE] shrink-0">{item.status}</span>
+                            </div>
+                            <p className="text-[11px] text-[#9AA2AE] truncate">
+                              {item.organization}{item.issue_date ? ` · ${item.issue_date}` : ''}
+                            </p>
+                          </div>
+                        ))}
+
+                      {items.length === 0 && (
+                        <p className="text-[11px] text-[#9AA2AE] italic">
+                          No {label.toLowerCase()} entries added yet.
+                        </p>
+                      )}
+                      {items.length > 3 && (
+                        <p className="text-[11px] text-[#9AA2AE]">+{items.length - 3} more entries</p>
+                      )}
+                      {slug === 'certifications' && education.length > 0 && (
+                        <p className="text-[11px] text-[#9AA2AE]">
+                          Linked Education Records: <strong className="text-[#F5F7FA]">{education.length}</strong>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(sectionId)}
+                      className="cms-btn cms-btn-primary py-1.5 px-2.5 text-xs flex-1 justify-center"
+                    >
+                      Manage {label}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPreview?.(`#${slug}`)}
+                      className="cms-btn cms-btn-secondary py-1.5 px-2.5 text-xs"
+                      title={`Preview #${slug}`}
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#DC263B]" /> Preview
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Status + Quick Actions */}
@@ -121,11 +362,17 @@ export const OverviewPanel: React.FC<OverviewProps> = ({ overview, onNavigate, o
             <button type="button" onClick={() => onNavigate('skills')} className="cms-btn cms-btn-secondary justify-start">
               <Sparkles className="w-3.5 h-3.5 text-[#DC263B]" /> Manage Skills
             </button>
-            <button type="button" onClick={() => onNavigate('certifications')} className="cms-btn cms-btn-secondary justify-start">
-              <Award className="w-3.5 h-3.5 text-[#DC263B]" /> Add Certificate
-            </button>
             <button type="button" onClick={() => onNavigate('experience')} className="cms-btn cms-btn-secondary justify-start">
               <Briefcase className="w-3.5 h-3.5 text-[#DC263B]" /> Experience
+            </button>
+            <button type="button" onClick={() => onNavigate('achievements')} className="cms-btn cms-btn-secondary justify-start">
+              <Trophy className="w-3.5 h-3.5 text-[#DC263B]" /> Achievements
+            </button>
+            <button type="button" onClick={() => onNavigate('certifications')} className="cms-btn cms-btn-secondary justify-start">
+              <Award className="w-3.5 h-3.5 text-[#DC263B]" /> Certifications
+            </button>
+            <button type="button" onClick={() => onNavigate('education')} className="cms-btn cms-btn-secondary justify-start">
+              <GraduationCap className="w-3.5 h-3.5 text-[#DC263B]" /> Education
             </button>
             <button type="button" onClick={() => onNavigate('about')} className="cms-btn cms-btn-secondary justify-start">
               <FilePlus2 className="w-3.5 h-3.5 text-[#DC263B]" /> Edit About Me
@@ -451,6 +698,7 @@ interface RevisionsPanelProps {
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
   onOpenPublish: () => void;
+  onOpenPreview?: (hash?: string) => void;
 }
 
 export const RevisionsPanel: React.FC<RevisionsPanelProps> = ({
@@ -458,7 +706,8 @@ export const RevisionsPanel: React.FC<RevisionsPanelProps> = ({
   publishedVersion,
   onRefresh,
   onNotify,
-  onOpenPublish
+  onOpenPublish,
+  onOpenPreview
 }) => {
   const [confirmRev, setConfirmRev] = useState<RevisionItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -493,9 +742,9 @@ export const RevisionsPanel: React.FC<RevisionsPanelProps> = ({
           </p>
         </div>
         <div className="flex gap-2.5">
-          <a href="/?cmsPreview=1" target="_blank" rel="noopener noreferrer" className="cms-btn cms-btn-secondary">
-            <ExternalLink className="w-4 h-4" /> Preview Live Draft
-          </a>
+          <button type="button" onClick={() => onOpenPreview?.('#home')} className="cms-btn cms-btn-secondary">
+            <Eye className="w-4 h-4 text-[#DC263B]" /> Preview Live Draft
+          </button>
           <button type="button" onClick={onOpenPublish} className="cms-btn cms-btn-primary">
             <UploadCloud className="w-4 h-4" /> Publish New Version
           </button>

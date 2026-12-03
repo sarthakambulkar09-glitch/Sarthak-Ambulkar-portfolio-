@@ -114,6 +114,12 @@ export function initSchema(): void {
       name TEXT NOT NULL,
       subtitle TEXT NOT NULL DEFAULT '',
       icon_name TEXT NOT NULL DEFAULT 'code',
+      icon_url TEXT NOT NULL DEFAULT '',
+      galaxy_theme TEXT NOT NULL DEFAULT 'programming',
+      accent_hex TEXT NOT NULL DEFAULT '#DC263B',
+      orbit_radius REAL NOT NULL DEFAULT 10.5,
+      orbit_angle REAL NOT NULL DEFAULT 0,
+      connections_json TEXT NOT NULL DEFAULT '[]',
       sort_order INTEGER NOT NULL DEFAULT 0
     );
 
@@ -123,9 +129,20 @@ export function initSchema(): void {
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       level TEXT NOT NULL DEFAULT 'core',
+      learning_status TEXT NOT NULL DEFAULT 'Practicing',
+      proficiency TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'published',
       icon_name TEXT NOT NULL DEFAULT 'code',
       icon_url TEXT NOT NULL DEFAULT '',
+      icon_fit TEXT NOT NULL DEFAULT 'contain',
+      icon_position TEXT NOT NULL DEFAULT 'center',
       image_url TEXT NOT NULL DEFAULT '',
+      planet_size REAL NOT NULL DEFAULT 1.0,
+      orbit_radius REAL NOT NULL DEFAULT 3.2,
+      orbit_angle REAL NOT NULL DEFAULT 0,
+      glow_intensity REAL NOT NULL DEFAULT 1.0,
+      related_skills_json TEXT NOT NULL DEFAULT '[]',
+      project_examples_json TEXT NOT NULL DEFAULT '[]',
       is_featured INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -256,6 +273,8 @@ export function initSchema(): void {
       url TEXT NOT NULL UNIQUE,
       mime_type TEXT NOT NULL,
       size_bytes INTEGER NOT NULL DEFAULT 0,
+      width INTEGER NOT NULL DEFAULT 0,
+      height INTEGER NOT NULL DEFAULT 0,
       folder TEXT NOT NULL DEFAULT 'general',
       alt_text TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
@@ -289,7 +308,351 @@ export function initSchema(): void {
       ip TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS deploy_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_uid TEXT NOT NULL UNIQUE,
+      target TEXT NOT NULL DEFAULT 'production',
+      summary TEXT NOT NULL DEFAULT '',
+      published_version INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'running',
+      publish_before_build INTEGER NOT NULL DEFAULT 1,
+      typecheck_enabled INTEGER NOT NULL DEFAULT 1,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      bundle_count INTEGER NOT NULL DEFAULT 0,
+      bundle_bytes INTEGER NOT NULL DEFAULT 0,
+      log_output TEXT NOT NULL DEFAULT '',
+      error_message TEXT NOT NULL DEFAULT '',
+      actor_email TEXT NOT NULL DEFAULT 'system',
+      started_at TEXT NOT NULL,
+      finished_at TEXT
+    );
   `);
+
+  const catCols = db.prepare('PRAGMA table_info(skill_categories)').all() as Array<{ name: string }>;
+  const hadGalaxyTheme = catCols.some((col) => col.name === 'galaxy_theme');
+  if (!catCols.some((col) => col.name === 'icon_url')) {
+    db.exec("ALTER TABLE skill_categories ADD COLUMN icon_url TEXT NOT NULL DEFAULT ''");
+  }
+  if (!hadGalaxyTheme) {
+    db.exec("ALTER TABLE skill_categories ADD COLUMN galaxy_theme TEXT NOT NULL DEFAULT 'programming'");
+  }
+  if (!catCols.some((col) => col.name === 'accent_hex')) {
+    db.exec("ALTER TABLE skill_categories ADD COLUMN accent_hex TEXT NOT NULL DEFAULT '#DC263B'");
+  }
+  if (!catCols.some((col) => col.name === 'orbit_radius')) {
+    db.exec('ALTER TABLE skill_categories ADD COLUMN orbit_radius REAL NOT NULL DEFAULT 10.5');
+  }
+  if (!catCols.some((col) => col.name === 'orbit_angle')) {
+    db.exec('ALTER TABLE skill_categories ADD COLUMN orbit_angle REAL NOT NULL DEFAULT 0');
+  }
+  if (!catCols.some((col) => col.name === 'connections_json')) {
+    db.exec("ALTER TABLE skill_categories ADD COLUMN connections_json TEXT NOT NULL DEFAULT '[]'");
+  }
+
+  const skillCols = db.prepare('PRAGMA table_info(skills)').all() as Array<{ name: string }>;
+  if (!skillCols.some((col) => col.name === 'proficiency')) {
+    db.exec("ALTER TABLE skills ADD COLUMN proficiency TEXT NOT NULL DEFAULT ''");
+  }
+  if (!skillCols.some((col) => col.name === 'status')) {
+    db.exec("ALTER TABLE skills ADD COLUMN status TEXT NOT NULL DEFAULT 'published'");
+  }
+  if (!skillCols.some((col) => col.name === 'icon_fit')) {
+    db.exec("ALTER TABLE skills ADD COLUMN icon_fit TEXT NOT NULL DEFAULT 'contain'");
+  }
+  if (!skillCols.some((col) => col.name === 'icon_position')) {
+    db.exec("ALTER TABLE skills ADD COLUMN icon_position TEXT NOT NULL DEFAULT 'center'");
+  }
+  if (!skillCols.some((col) => col.name === 'learning_status')) {
+    db.exec("ALTER TABLE skills ADD COLUMN learning_status TEXT NOT NULL DEFAULT 'Practicing'");
+  }
+  if (!skillCols.some((col) => col.name === 'planet_size')) {
+    db.exec('ALTER TABLE skills ADD COLUMN planet_size REAL NOT NULL DEFAULT 1.0');
+  }
+  if (!skillCols.some((col) => col.name === 'orbit_radius')) {
+    db.exec('ALTER TABLE skills ADD COLUMN orbit_radius REAL NOT NULL DEFAULT 3.2');
+  }
+  if (!skillCols.some((col) => col.name === 'orbit_angle')) {
+    db.exec('ALTER TABLE skills ADD COLUMN orbit_angle REAL NOT NULL DEFAULT 0');
+  }
+  if (!skillCols.some((col) => col.name === 'glow_intensity')) {
+    db.exec('ALTER TABLE skills ADD COLUMN glow_intensity REAL NOT NULL DEFAULT 1.0');
+  }
+  if (!skillCols.some((col) => col.name === 'related_skills_json')) {
+    db.exec("ALTER TABLE skills ADD COLUMN related_skills_json TEXT NOT NULL DEFAULT '[]'");
+  }
+  if (!skillCols.some((col) => col.name === 'project_examples_json')) {
+    db.exec("ALTER TABLE skills ADD COLUMN project_examples_json TEXT NOT NULL DEFAULT '[]'");
+  }
+
+  if (!hadGalaxyTheme) {
+    upgradeExistingDbTo6Galaxies();
+  }
+  upgradeConstellationAccentPalette();
+
+  const mediaCols = db.prepare('PRAGMA table_info(media_files)').all() as Array<{ name: string }>;
+  if (!mediaCols.some((col) => col.name === 'width')) {
+    db.exec('ALTER TABLE media_files ADD COLUMN width INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!mediaCols.some((col) => col.name === 'height')) {
+    db.exec('ALTER TABLE media_files ADD COLUMN height INTEGER NOT NULL DEFAULT 0');
+  }
+}
+
+const DEFAULT_SKILLS_UNIVERSE_CONFIG = {
+  starsEnabled: true,
+  orbitalRingsEnabled: true,
+  bloomEnabled: true,
+  connectionsEnabled: true,
+  radarGridEnabled: true,
+  particleBurstsEnabled: true,
+  autoRotate: true,
+  orbitSpeed: 1.0
+};
+
+function upgradeExistingDbTo6Galaxies(): void {
+  const existingCats = db.prepare('SELECT * FROM skill_categories ORDER BY sort_order ASC, id ASC').all() as Array<Record<string, unknown>>;
+  if (existingCats.length === 0) return;
+
+  const ts = nowIso();
+  const findCat = (slug: string) => existingCats.find((c) => String(c.slug) === slug);
+
+  // Merge/upgrade legacy 4-category schema into 6 connected galaxies preserving user-uploaded icons
+  if (findCat('programming') || findCat('specializations')) {
+    const updCat = db.prepare(
+      `UPDATE skill_categories SET slug = ?, name = ?, subtitle = ?, icon_name = ?, galaxy_theme = ?, accent_hex = ?, orbit_radius = ?, orbit_angle = ?, connections_json = ?, sort_order = ? WHERE id = ?`
+    );
+    const insCat = db.prepare(
+      `INSERT INTO skill_categories (slug, name, subtitle, icon_name, icon_url, galaxy_theme, accent_hex, orbit_radius, orbit_angle, connections_json, sort_order) VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)`
+    );
+
+    const prog = findCat('programming');
+    if (prog) {
+      updCat.run('programming-languages', 'Programming Languages', 'Compiled, scripting & systems foundations', String(prog.icon_name || 'code'), 'programming', '#DC263B', 10.6, 0, JSON.stringify(['web-development', 'computer-science']), 0, Number(prog.id));
+    }
+    const web = findCat('web-development');
+    if (web) {
+      updCat.run('web-development', 'Web Development', 'Semantic markup, styling & interactivity', String(web.icon_name || 'globe'), 'web', '#F5F7FA', 11.0, 60, JSON.stringify(['programming-languages', 'design-creative']), 1, Number(web.id));
+    }
+    const cs = findCat('core-cs');
+    if (cs) {
+      updCat.run('computer-science', 'Computer Science', 'Data structures, OS & network architecture', String(cs.icon_name || 'cpu'), 'cs', '#9AA2AE', 10.8, 120, JSON.stringify(['programming-languages', 'cybersecurity', 'ai-emerging-tech']), 2, Number(cs.id));
+    }
+    const spec = findCat('specializations');
+    let aiCatId = 0;
+    if (spec) {
+      updCat.run('ai-emerging-tech', 'AI & Emerging Technology', 'Intelligent workflows & generative systems', 'brain', 'ai', '#FF4D5E', 11.4, 180, JSON.stringify(['programming-languages', 'computer-science', 'design-creative']), 3, Number(spec.id));
+      aiCatId = Number(spec.id);
+    }
+
+    let cyberCatId = Number(findCat('cybersecurity')?.id || 0);
+    if (!cyberCatId) {
+      const r = insCat.run('cybersecurity', 'Cybersecurity', 'Threat awareness & network defense principles', 'shield', 'cyber', '#DC263B', 10.6, 240, JSON.stringify(['computer-science', 'web-development']), 4);
+      cyberCatId = Number(r.lastInsertRowid);
+    }
+
+    let designCatId = Number(findCat('design-creative')?.id || 0);
+    if (!designCatId) {
+      const r = insCat.run('design-creative', 'Design & Creative Development', 'UI/UX design craft & vibe coding', 'palette', 'design', '#CBD2DC', 10.8, 300, JSON.stringify(['web-development', 'ai-emerging-tech']), 5);
+      designCatId = Number(r.lastInsertRowid);
+    }
+
+    // Reassign moved specialization skills cleanly
+    const allCats = db.prepare('SELECT id, slug FROM skill_categories').all() as Array<{ id: number; slug: string }>;
+    const catBySlug = new Map(allCats.map((c) => [c.slug, c.id]));
+    const progId = catBySlug.get('programming-languages') || Number(prog?.id || 1);
+    const webId = catBySlug.get('web-development') || Number(web?.id || 2);
+    const csId = catBySlug.get('computer-science') || Number(cs?.id || 3);
+    aiCatId = catBySlug.get('ai-emerging-tech') || aiCatId;
+
+    // Move security & design skills if present
+    db.prepare(`UPDATE skills SET category_id = ?, name = 'Cybersecurity Fundamentals', learning_status = 'Learning' WHERE LOWER(name) IN ('cybersecurity', 'cybersecurity fundamentals')`).run(cyberCatId);
+    db.prepare(`UPDATE skills SET category_id = ?, name = 'Ethical Hacking Learning', learning_status = 'Learning' WHERE LOWER(name) LIKE 'ethical hacking%'`).run(cyberCatId);
+    db.prepare(`UPDATE skills SET category_id = ?, learning_status = 'Practicing' WHERE LOWER(name) LIKE '%ui/ux%'`).run(designCatId);
+    db.prepare(`UPDATE skills SET category_id = ?, learning_status = 'Practicing' WHERE LOWER(name) = 'vibe coding'`).run(designCatId);
+    db.prepare(`UPDATE skills SET name = 'Artificial Intelligence', learning_status = 'Familiar' WHERE LOWER(name) = 'ai / ml'`).run();
+
+    // Ensure factual canonical skills exist across the 6 galaxies
+    const existingSkillNames = new Set(
+      (db.prepare('SELECT LOWER(name) AS n, category_id FROM skills').all() as Array<{ n: string; category_id: number }>).map(
+        (r) => `${r.category_id}:${r.n}`
+      )
+    );
+    const insSkill = db.prepare(
+      `INSERT INTO skills (category_id, name, description, level, learning_status, proficiency, status, icon_name, icon_url, icon_fit, icon_position, image_url, planet_size, orbit_radius, orbit_angle, glow_intensity, related_skills_json, project_examples_json, is_featured, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, '', 'published', ?, '', 'contain', 'center', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+
+    const ensureSkill = (
+      catId: number,
+      name: string,
+      desc: string,
+      level: 'core' | 'learning',
+      learningStatus: 'Familiar' | 'Practicing' | 'Learning',
+      icon: string,
+      size: number,
+      orbR: number,
+      orbA: number,
+      glow: number,
+      related: string[],
+      projects: string[],
+      feat: number,
+      order: number
+    ) => {
+      const key = `${catId}:${name.toLowerCase()}`;
+      if (!existingSkillNames.has(key)) {
+        insSkill.run(catId, name, desc, level, learningStatus, icon, size, orbR, orbA, glow, JSON.stringify(related), JSON.stringify(projects), feat, order, ts, ts);
+        existingSkillNames.add(key);
+      }
+    };
+
+    ensureSkill(progId, 'JavaScript', 'Dynamic scripting, ES modules & interactive web programming', 'core', 'Practicing', 'zap', 1.15, 3.8, 288, 1.15, ['HTML', 'CSS', 'Frontend Development'], ['family-tree', 'portfolio'], 1, 4);
+    ensureSkill(webId, 'Frontend Development', 'Component architecture, DOM craft & state-driven UI', 'core', 'Practicing', 'layers', 1.15, 3.9, 288, 1.1, ['JavaScript', 'UI/UX Design', 'Responsive Design'], ['family-tree', 'portfolio'], 1, 9);
+    ensureSkill(aiCatId, 'Machine Learning', 'Exploring data patterns, model concepts & Python ML basics', 'learning', 'Learning', 'cpu', 1.12, 3.6, 90, 1.15, ['Artificial Intelligence', 'Python', 'Data Structures & Algorithms'], ['ai-buddy'], 1, 14);
+    ensureSkill(aiCatId, 'Generative AI Exploration', 'Experimenting with LLM capabilities, agents & workflows', 'learning', 'Learning', 'sparkles', 1.05, 4.1, 270, 1.1, ['Prompt Engineering', 'Artificial Intelligence', 'Vibe Coding'], ['ai-buddy', 'portfolio'], 0, 16);
+    ensureSkill(cyberCatId, 'Network Security Concepts', 'Understanding firewalls, TLS encryption & threat surfaces', 'learning', 'Learning', 'network', 1.05, 3.7, 240, 1.05, ['Computer Networks', 'Cybersecurity Fundamentals'], [], 0, 19);
+    ensureSkill(designCatId, 'Creative Development', 'Interactive canvas, 3D WebGL & tactile digital experiences', 'core', 'Practicing', 'wand', 1.15, 3.6, 120, 1.2, ['UI/UX Design', 'JavaScript', 'Vibe Coding'], ['portfolio'], 1, 21);
+
+    // Enrich orbital angles, sizes, related links & factual project links across all rows cleanly
+    const enrichRules: Array<{
+      match: string;
+      catId?: number;
+      status: 'Familiar' | 'Practicing' | 'Learning';
+      size: number;
+      orbR: number;
+      orbA: number;
+      glow: number;
+      related: string[];
+      projects: string[];
+    }> = [
+      { match: 'c', catId: progId, status: 'Practicing', size: 1.0, orbR: 2.6, orbA: 0, glow: 0.95, related: ['C++', 'Operating Systems', 'Data Structures & Algorithms'], projects: [] },
+      { match: 'c++', catId: progId, status: 'Practicing', size: 1.15, orbR: 3.1, orbA: 72, glow: 1.1, related: ['C', 'Data Structures & Algorithms', 'Java'], projects: [] },
+      { match: 'python', catId: progId, status: 'Practicing', size: 1.2, orbR: 3.6, orbA: 144, glow: 1.2, related: ['Artificial Intelligence', 'Machine Learning', 'Prompt Engineering'], projects: ['ai-buddy'] },
+      { match: 'java', catId: progId, status: 'Practicing', size: 1.05, orbR: 3.3, orbA: 216, glow: 1.0, related: ['C++', 'Data Structures & Algorithms'], projects: [] },
+      { match: 'javascript', status: 'Practicing', size: 1.18, orbR: 3.8, orbA: 288, glow: 1.18, related: ['HTML', 'CSS', 'Frontend Development', 'Creative Development'], projects: ['family-tree', 'portfolio'] },
+      { match: 'html', catId: webId, status: 'Practicing', size: 1.08, orbR: 2.7, orbA: 0, glow: 1.0, related: ['CSS', 'Responsive Design', 'Frontend Development'], projects: ['family-tree', 'portfolio'] },
+      { match: 'css', catId: webId, status: 'Practicing', size: 1.1, orbR: 3.2, orbA: 72, glow: 1.05, related: ['HTML', 'Responsive Design', 'UI/UX Design'], projects: ['family-tree', 'portfolio'] },
+      { match: 'responsive design', catId: webId, status: 'Practicing', size: 1.04, orbR: 3.5, orbA: 216, glow: 1.0, related: ['CSS', 'UI/UX Design', 'Frontend Development'], projects: ['family-tree', 'portfolio'] },
+      { match: 'frontend development', catId: webId, status: 'Practicing', size: 1.16, orbR: 3.9, orbA: 288, glow: 1.15, related: ['HTML', 'CSS', 'JavaScript', 'UI/UX Design'], projects: ['family-tree', 'portfolio'] },
+      { match: 'data structures & algorithms', catId: csId, status: 'Practicing', size: 1.22, orbR: 2.9, orbA: 0, glow: 1.18, related: ['C++', 'Java', 'Operating Systems'], projects: [] },
+      { match: 'operating systems', catId: csId, status: 'Familiar', size: 1.06, orbR: 3.4, orbA: 120, glow: 1.0, related: ['C', 'Data Structures & Algorithms', 'Computer Networks'], projects: [] },
+      { match: 'computer networks', catId: csId, status: 'Learning', size: 1.08, orbR: 3.8, orbA: 240, glow: 1.08, related: ['Network Security Concepts', 'Cybersecurity Fundamentals'], projects: [] },
+      { match: 'artificial intelligence', catId: aiCatId, status: 'Familiar', size: 1.22, orbR: 2.8, orbA: 0, glow: 1.25, related: ['Python', 'Machine Learning', 'Prompt Engineering'], projects: ['ai-buddy'] },
+      { match: 'machine learning', catId: aiCatId, status: 'Learning', size: 1.12, orbR: 3.5, orbA: 90, glow: 1.15, related: ['Python', 'Artificial Intelligence', 'Data Structures & Algorithms'], projects: ['ai-buddy'] },
+      { match: 'prompt engineering', catId: aiCatId, status: 'Practicing', size: 1.16, orbR: 3.2, orbA: 180, glow: 1.2, related: ['Generative AI Exploration', 'Vibe Coding', 'Artificial Intelligence'], projects: ['ai-buddy'] },
+      { match: 'generative ai exploration', catId: aiCatId, status: 'Learning', size: 1.06, orbR: 3.9, orbA: 270, glow: 1.12, related: ['Prompt Engineering', 'Vibe Coding'], projects: ['ai-buddy', 'portfolio'] },
+      { match: 'cybersecurity fundamentals', catId: cyberCatId, status: 'Learning', size: 1.18, orbR: 2.9, orbA: 0, glow: 1.18, related: ['Ethical Hacking Learning', 'Network Security Concepts', 'Computer Networks'], projects: [] },
+      { match: 'ethical hacking learning', catId: cyberCatId, status: 'Learning', size: 1.08, orbR: 3.5, orbA: 120, glow: 1.12, related: ['Cybersecurity Fundamentals', 'Network Security Concepts'], projects: [] },
+      { match: 'network security concepts', catId: cyberCatId, status: 'Learning', size: 1.06, orbR: 3.8, orbA: 240, glow: 1.08, related: ['Computer Networks', 'Cybersecurity Fundamentals'], projects: [] },
+      { match: 'ui/ux design', catId: designCatId, status: 'Practicing', size: 1.18, orbR: 2.9, orbA: 0, glow: 1.15, related: ['CSS', 'Responsive Design', 'Creative Development'], projects: ['portfolio', 'family-tree'] },
+      { match: 'creative development', catId: designCatId, status: 'Practicing', size: 1.16, orbR: 3.5, orbA: 120, glow: 1.22, related: ['UI/UX Design', 'JavaScript', 'Vibe Coding'], projects: ['portfolio'] },
+      { match: 'vibe coding', catId: designCatId, status: 'Practicing', size: 1.12, orbR: 3.7, orbA: 240, glow: 1.18, related: ['Prompt Engineering', 'Creative Development', 'Generative AI Exploration'], projects: ['portfolio'] }
+    ];
+
+    const updMeta = db.prepare(
+      `UPDATE skills SET learning_status = ?, planet_size = ?, orbit_radius = ?, orbit_angle = ?, glow_intensity = ?, related_skills_json = ?, project_examples_json = ? WHERE LOWER(name) = ?`
+    );
+    for (const r of enrichRules) {
+      updMeta.run(
+        r.status,
+        r.size,
+        r.orbR,
+        r.orbA,
+        r.glow,
+        JSON.stringify(r.related),
+        JSON.stringify(r.projects),
+        r.match
+      );
+    }
+
+    // Merge skillsUniverse animation defaults if missing
+    const curAnim = getSetting<Record<string, unknown>>('animations', {});
+    if (!curAnim.skillsUniverse) {
+      setSetting('animations', { ...curAnim, skillsUniverse: { ...DEFAULT_SKILLS_UNIVERSE_CONFIG } });
+    }
+
+    // Refresh published snapshot skillCategories/skills/animations if published snapshot has legacy 4 categories
+    const pubRow = db.prepare('SELECT snapshot_json, version_num FROM published_state WHERE id = 1').get() as
+      | { snapshot_json: string; version_num: number }
+      | undefined;
+    if (pubRow) {
+      try {
+        const snap = JSON.parse(pubRow.snapshot_json) as Record<string, unknown>;
+        const pubCats = Array.isArray(snap.skillCategories) ? (snap.skillCategories as Array<Record<string, unknown>>) : [];
+        if (pubCats.length > 0 && !pubCats[0]?.galaxy_theme) {
+          const fresh = assembleDraftState();
+          snap.skillCategories = fresh.skillCategories;
+          snap.skills = fresh.skills;
+          if (snap.settings && typeof snap.settings === 'object') {
+            (snap.settings as Record<string, unknown>).animations = fresh.settings.animations;
+          }
+          db.prepare('UPDATE published_state SET snapshot_json = ? WHERE id = 1').run(JSON.stringify(snap));
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+  }
+}
+
+const CONSTELLATION_PALETTE_BY_THEME: Record<string, string> = {
+  programming: '#3987FF',
+  web: '#20D6D2',
+  cs: '#A879FF',
+  ai: '#FFC857',
+  cyber: '#DC263B',
+  design: '#FF75B5'
+};
+
+function upgradeConstellationAccentPalette(): void {
+  const cats = db.prepare('SELECT id, slug, galaxy_theme, accent_hex FROM skill_categories').all() as Array<{
+    id: number;
+    slug: string;
+    galaxy_theme: string;
+    accent_hex: string;
+  }>;
+  if (!cats.length) return;
+
+  const isLegacyMono = (theme: string, hex: string) => {
+    const h = String(hex || '').trim().toUpperCase();
+    if (!h) return true;
+    if (theme === 'programming' && h === '#DC263B') return true;
+    return h === '#F5F7FA' || h === '#9AA2AE' || h === '#FF4D5E' || h === '#CBD2DC';
+  };
+
+  let changed = false;
+  const upd = db.prepare('UPDATE skill_categories SET accent_hex = ? WHERE id = ?');
+  for (const c of cats) {
+    const targetHex = CONSTELLATION_PALETTE_BY_THEME[c.galaxy_theme];
+    if (targetHex && isLegacyMono(c.galaxy_theme, c.accent_hex)) {
+      upd.run(targetHex, c.id);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    const pubRow = db.prepare('SELECT snapshot_json FROM published_state WHERE id = 1').get() as
+      | { snapshot_json: string }
+      | undefined;
+    if (pubRow) {
+      try {
+        const snap = JSON.parse(pubRow.snapshot_json) as Record<string, unknown>;
+        if (Array.isArray(snap.skillCategories)) {
+          snap.skillCategories = (snap.skillCategories as Array<Record<string, unknown>>).map((sc) => {
+            const theme = String(sc.galaxy_theme || '');
+            const targetHex = CONSTELLATION_PALETTE_BY_THEME[theme];
+            if (targetHex && isLegacyMono(theme, String(sc.accent_hex || ''))) {
+              return { ...sc, accent_hex: targetHex };
+            }
+            return sc;
+          });
+          db.prepare('UPDATE published_state SET snapshot_json = ? WHERE id = 1').run(JSON.stringify(snap));
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+  }
 }
 
 function getSetting<T>(key: string, fallback: T): T {
@@ -323,12 +686,21 @@ function parseJsonArray(raw: string): string[] {
 }
 
 export function assembleDraftState() {
+  const rawAnim = getSetting<Record<string, unknown>>('animations', {});
+  const mergedAnim = {
+    ...rawAnim,
+    skillsUniverse: {
+      ...DEFAULT_SKILLS_UNIVERSE_CONFIG,
+      ...((rawAnim.skillsUniverse as Record<string, unknown>) || {})
+    }
+  };
+
   const settings = {
     profile: getSetting('profile', {}),
     contact: getSetting('contact', {}),
     typography: getSetting('typography', {}),
     appearance: getSetting('appearance', {}),
-    animations: getSetting('animations', {}),
+    animations: mergedAnim,
     seo: getSetting('seo', {}),
     navigation: getSetting('navigation', {}),
     admin_access: getSetting('admin_access', {})
@@ -359,13 +731,18 @@ export function assembleDraftState() {
     gallery: imagesByProject.get(Number(p.id)) || []
   }));
 
-  const skillCategories = db
-    .prepare('SELECT * FROM skill_categories ORDER BY sort_order ASC, id ASC')
-    .all() as Array<Record<string, unknown>>;
+  const skillCategories: Array<Record<string, unknown>> = (
+    db.prepare('SELECT * FROM skill_categories ORDER BY sort_order ASC, id ASC').all() as Array<Record<string, unknown>>
+  ).map((c) => ({
+    ...c,
+    connections: parseJsonArray(String(c.connections_json || '[]'))
+  }));
   const skills: Array<Record<string, unknown>> = (
     db.prepare('SELECT * FROM skills ORDER BY sort_order ASC, id ASC').all() as Array<Record<string, unknown>>
   ).map((s) => ({
     ...s,
+    relatedSkills: parseJsonArray(String(s.related_skills_json || '[]')),
+    projectExamples: parseJsonArray(String(s.project_examples_json || '[]')),
     isFeatured: Boolean(s.is_featured)
   }));
 
@@ -451,6 +828,68 @@ export function assembleDraftState() {
     translations,
     mediaFiles
   };
+}
+
+export function getMediaUsageMap(): Record<string, string[]> {
+  const usage: Record<string, string[]> = {};
+  const addRef = (url: unknown, label: string) => {
+    const clean = typeof url === 'string' ? url.trim() : '';
+    if (!clean) return;
+    if (!usage[clean]) usage[clean] = [];
+    if (!usage[clean].includes(label)) {
+      usage[clean].push(label);
+    }
+  };
+
+  const scanSnapshot = (state: ReturnType<typeof assembleDraftState>, prefix = '') => {
+    const profile = (state.settings?.profile || {}) as Record<string, unknown>;
+    addRef(profile.heroImage, `${prefix}Profile: Primary Photo`);
+    addRef(profile.heroImageOriginal, `${prefix}Profile: Original Photo Backup`);
+    addRef(profile.polaroidImage, `${prefix}Profile: About Polaroid`);
+
+    const contact = (state.settings?.contact || {}) as Record<string, unknown>;
+    addRef(contact.resumeUrl, `${prefix}Contact: Resume Asset`);
+
+    const seo = (state.settings?.seo || {}) as Record<string, unknown>;
+    addRef(seo.ogImage, `${prefix}SEO: OpenGraph Image`);
+
+    (state.pages || []).forEach((p) => addRef(p.hero_image, `${prefix}Page: ${String(p.title || p.slug)}`));
+    (state.projects || []).forEach((p) => {
+      const title = String(p.title || 'Project');
+      addRef(p.cover_image, `${prefix}Project Cover: ${title}`);
+      const gallery = Array.isArray(p.gallery) ? (p.gallery as Array<Record<string, unknown>>) : [];
+      gallery.forEach((g) => addRef(g.image_url, `${prefix}Project Gallery: ${title}`));
+    });
+    (state.skillCategories || []).forEach((c) => addRef(c.icon_url, `${prefix}Skill Category: ${String(c.name || 'Category')}`));
+    (state.skills || []).forEach((s) => {
+      addRef(s.icon_url, `${prefix}Skill Icon: ${String(s.name || 'Skill')}`);
+      addRef(s.image_url, `${prefix}Skill Image: ${String(s.name || 'Skill')}`);
+    });
+    (state.milestones || []).forEach((m) => {
+      addRef(m.image_url, `${prefix}Journey: ${String(m.title || 'Milestone')}`);
+      addRef(m.doc_url, `${prefix}Journey Doc: ${String(m.title || 'Milestone')}`);
+    });
+    (state.certifications || []).forEach((c) => addRef(c.media_url, `${prefix}Certification: ${String(c.name || 'Cert')}`));
+    (state.experience || []).forEach((e) => addRef(e.image_url, `${prefix}Experience: ${String(e.role || 'Entry')}`));
+    (state.achievements || []).forEach((a) => addRef(a.image_url, `${prefix}Achievement: ${String(a.title || 'Achievement')}`));
+    (state.education || []).forEach((e) => {
+      addRef(e.image_url, `${prefix}Education: ${String(e.institution || 'Record')}`);
+      addRef(e.doc_url, `${prefix}Education Doc: ${String(e.institution || 'Record')}`);
+    });
+  };
+
+  scanSnapshot(assembleDraftState(), '');
+  const pubRow = db.prepare('SELECT snapshot_json FROM published_state WHERE id = 1').get() as { snapshot_json: string } | undefined;
+  if (pubRow) {
+    try {
+      const pubSnap = JSON.parse(pubRow.snapshot_json) as ReturnType<typeof assembleDraftState>;
+      scanSnapshot(pubSnap, '[Published] ');
+    } catch {
+      // ignore malformed published snapshot
+    }
+  }
+
+  return usage;
 }
 
 export function getPublishedSnapshot(): { versionNum: number; publishedAt: string; snapshot: ReturnType<typeof assembleDraftState> } {
@@ -590,7 +1029,7 @@ export function restoreSnapshotToDraft(snapshot: ReturnType<typeof assembleDraft
       db.exec('DELETE FROM skill_categories');
       const catIdMap = new Map<number, number>();
       const insCat = db.prepare(
-        `INSERT INTO skill_categories (slug, name, subtitle, icon_name, sort_order) VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO skill_categories (slug, name, subtitle, icon_name, icon_url, galaxy_theme, accent_hex, orbit_radius, orbit_angle, connections_json, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       snapshot.skillCategories.forEach((c, idx) => {
         const r = insCat.run(
@@ -598,14 +1037,20 @@ export function restoreSnapshotToDraft(snapshot: ReturnType<typeof assembleDraft
           String(c.name || ''),
           String(c.subtitle || ''),
           String(c.icon_name || 'code'),
+          String(c.icon_url || ''),
+          String(c.galaxy_theme || 'programming'),
+          String(c.accent_hex || '#DC263B'),
+          Number(c.orbit_radius ?? 10.6),
+          Number(c.orbit_angle ?? idx * 60),
+          JSON.stringify(c.connections || []),
           Number(c.sort_order ?? idx)
         );
         catIdMap.set(Number(c.id), Number(r.lastInsertRowid));
       });
       const firstCatId = catIdMap.values().next().value || 1;
       const insSkill = db.prepare(
-        `INSERT INTO skills (category_id, name, description, level, icon_name, icon_url, image_url, is_featured, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO skills (category_id, name, description, level, learning_status, proficiency, status, icon_name, icon_url, icon_fit, icon_position, image_url, planet_size, orbit_radius, orbit_angle, glow_intensity, related_skills_json, project_examples_json, is_featured, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       snapshot.skills.forEach((s, idx) => {
         const mappedCat = catIdMap.get(Number(s.category_id)) || firstCatId;
@@ -614,9 +1059,20 @@ export function restoreSnapshotToDraft(snapshot: ReturnType<typeof assembleDraft
           String(s.name || ''),
           String(s.description || ''),
           String(s.level || 'core'),
+          String(s.learning_status || (s.level === 'learning' ? 'Learning' : 'Practicing')),
+          String(s.proficiency || ''),
+          String(s.status || 'published'),
           String(s.icon_name || 'code'),
           String(s.icon_url || ''),
+          String(s.icon_fit || 'contain'),
+          String(s.icon_position || 'center'),
           String(s.image_url || ''),
+          Number(s.planet_size ?? 1.0),
+          Number(s.orbit_radius ?? 3.2),
+          Number(s.orbit_angle ?? idx * 45),
+          Number(s.glow_intensity ?? 1.0),
+          JSON.stringify(s.relatedSkills || []),
+          JSON.stringify(s.projectExamples || []),
           s.isFeatured || s.is_featured === 1 ? 1 : 0,
           Number(s.sort_order ?? idx),
           String(s.created_at || ts),
@@ -887,6 +1343,10 @@ export function seedInitialData(): void {
       'Vibe Coding'
     ],
     heroImage: '/assets/aistudio/portrait-original_96764310.jpg',
+    heroImageOriginal: '/assets/aistudio/portrait-original_96764310.jpg',
+    heroImagePosition: 'center center',
+    syncProfileImageEverywhere: true,
+    showNavAvatar: false,
     heroImageAlt:
       'Sarthak Ambulkar seated at a laptop wearing a black hoodie with crimson code symbols, alongside Python, Java, and Web Development books and a coffee mug',
     polaroidImage: '/assets/aistudio/portrait-original_96764310.jpg',
@@ -970,7 +1430,8 @@ export function seedInitialData(): void {
     characterMotion: true,
     animationSpeed: 1.0,
     parallaxIntensity: 1.0,
-    glowIntensity: 1.0
+    glowIntensity: 1.0,
+    skillsUniverse: { ...DEFAULT_SKILLS_UNIVERSE_CONFIG }
   });
 
   setSetting('seo', {
@@ -1115,47 +1576,74 @@ export function seedInitialData(): void {
     );
   });
 
-  // 4. Seed Skill Categories & Skills
+  // 4. Seed 6 Connected Skill Galaxies & Authentic Skills
   const catSeeds = [
-    ['programming', 'Programming', 'Compiled & general-purpose languages', 'code', 0],
-    ['web-development', 'Web Development', 'Semantic markup, styling & interactivity', 'globe', 1],
-    ['core-cs', 'Core Computer Science', 'B.Tech engineering foundations', 'cpu', 2],
-    ['specializations', 'Interests & Specializations', 'AI workflows, security & product craft', 'sparkles', 3]
+    ['programming-languages', 'Programming Languages', 'Compiled, scripting & systems foundations', 'code', 'programming', '#3987FF', 10.6, 0, ['web-development', 'computer-science'], 0],
+    ['web-development', 'Web Development', 'Semantic markup, styling & interactivity', 'globe', 'web', '#20D6D2', 11.0, 60, ['programming-languages', 'design-creative'], 1],
+    ['computer-science', 'Computer Science', 'Data structures, OS & network architecture', 'cpu', 'cs', '#A879FF', 10.8, 120, ['programming-languages', 'cybersecurity', 'ai-emerging-tech'], 2],
+    ['ai-emerging-tech', 'AI & Machine Learning', 'Intelligent workflows & generative systems', 'brain', 'ai', '#FFC857', 11.4, 180, ['programming-languages', 'computer-science', 'design-creative'], 3],
+    ['cybersecurity', 'Cybersecurity', 'Threat awareness & network defense principles', 'shield', 'cyber', '#DC263B', 10.6, 240, ['computer-science', 'web-development'], 4],
+    ['design-creative', 'UI/UX & Creative Development', 'UI/UX design craft & vibe coding', 'palette', 'design', '#FF75B5', 10.8, 300, ['web-development', 'ai-emerging-tech'], 5]
   ] as const;
 
   const catIds = new Map<string, number>();
-  const insCat = db.prepare('INSERT INTO skill_categories (slug, name, subtitle, icon_name, sort_order) VALUES (?, ?, ?, ?, ?)');
-  for (const [slug, name, subtitle, icon, order] of catSeeds) {
-    const r = insCat.run(slug, name, subtitle, icon, order);
+  const insCat = db.prepare(
+    'INSERT INTO skill_categories (slug, name, subtitle, icon_name, galaxy_theme, accent_hex, orbit_radius, orbit_angle, connections_json, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  );
+  for (const [slug, name, subtitle, icon, theme, accent, orbR, orbA, conns, order] of catSeeds) {
+    const r = insCat.run(slug, name, subtitle, icon, theme, accent, orbR, orbA, JSON.stringify(conns), order);
     catIds.set(slug, Number(r.lastInsertRowid));
   }
 
   const skillSeeds = [
-    ['programming', 'C', 'Procedural programming fundamentals and memory concepts', 'core', 'code', 1],
-    ['programming', 'C++', 'Object-oriented programming and competitive problem solving', 'core', 'code', 1],
-    ['programming', 'Python', 'Scripting, automation, and AI/ML exploration', 'core', 'terminal', 1],
-    ['programming', 'Java', 'Object-oriented software architecture and core fundamentals', 'core', 'coffee', 1],
-    ['web-development', 'HTML', 'Semantic markup and accessible document structure', 'core', 'layout', 1],
-    ['web-development', 'CSS', 'Responsive grid/flexbox layouts, tokens, and editorial styling', 'core', 'palette', 1],
-    ['web-development', 'JavaScript', 'Interactive DOM engineering and modular client logic', 'core', 'zap', 1],
-    ['web-development', 'Responsive Design', 'Desktop, tablet, and mobile adaptive layouts', 'core', 'monitor', 0],
-    ['core-cs', 'Data Structures & Algorithms', 'Algorithmic thinking and core data organization', 'core', 'git-branch', 1],
-    ['core-cs', 'Operating Systems', 'Processes, scheduling, memory management, and concurrency', 'core', 'cpu', 0],
-    ['core-cs', 'Computer Networks', 'Protocols, routing, layered architecture, and security basics', 'learning', 'network', 0],
-    ['specializations', 'AI / ML', 'Exploring machine learning workflows and intelligent tools', 'learning', 'brain', 1],
-    ['specializations', 'Prompt Engineering', 'Designing structured, reliable AI prompt systems', 'core', 'terminal', 1],
-    ['specializations', 'Vibe Coding', 'Rapid AI-assisted software prototyping and iteration', 'core', 'wand', 0],
-    ['specializations', 'Cybersecurity', 'Exploring threat awareness and defensive security basics', 'learning', 'shield', 1],
-    ['specializations', 'Ethical Hacking Fundamentals', 'Learning ethical security testing concepts responsibly', 'learning', 'lock', 0],
-    ['specializations', 'UI/UX Design', 'User-centered interface design and interactive clarity', 'core', 'figma', 1]
+    ['programming-languages', 'C', 'Procedural programming fundamentals and memory concepts', 'core', 'Practicing', 'code', 1.0, 2.6, 0, 0.95, ['C++', 'Operating Systems', 'Data Structures & Algorithms'], [], 1],
+    ['programming-languages', 'C++', 'Object-oriented programming and competitive problem solving', 'core', 'Practicing', 'braces', 1.15, 3.1, 72, 1.1, ['C', 'Data Structures & Algorithms', 'Java'], [], 1],
+    ['programming-languages', 'Python', 'Scripting, automation, and AI/ML exploration', 'core', 'Practicing', 'terminal', 1.2, 3.6, 144, 1.2, ['Artificial Intelligence', 'Machine Learning', 'Prompt Engineering'], ['ai-buddy'], 1],
+    ['programming-languages', 'Java', 'Object-oriented software architecture and core fundamentals', 'core', 'Practicing', 'coffee', 1.05, 3.3, 216, 1.0, ['C++', 'Data Structures & Algorithms'], [], 1],
+    ['programming-languages', 'JavaScript', 'Dynamic scripting, ES modules & interactive web logic', 'core', 'Practicing', 'zap', 1.18, 3.8, 288, 1.18, ['HTML', 'CSS', 'Frontend Development', 'Creative Development'], ['family-tree', 'portfolio'], 1],
+    ['web-development', 'HTML', 'Semantic markup and accessible document structure', 'core', 'Practicing', 'layout', 1.08, 2.7, 0, 1.0, ['CSS', 'Responsive Design', 'Frontend Development'], ['family-tree', 'portfolio'], 1],
+    ['web-development', 'CSS', 'Responsive grid/flexbox layouts, tokens, and editorial styling', 'core', 'Practicing', 'palette', 1.1, 3.2, 72, 1.05, ['HTML', 'Responsive Design', 'UI/UX Design'], ['family-tree', 'portfolio'], 1],
+    ['web-development', 'JavaScript', 'Interactive DOM engineering and modular client logic', 'core', 'Practicing', 'zap', 1.18, 3.5, 144, 1.18, ['HTML', 'CSS', 'Frontend Development', 'Creative Development'], ['family-tree', 'portfolio'], 1],
+    ['web-development', 'Responsive Design', 'Desktop, tablet, and mobile adaptive layouts', 'core', 'Practicing', 'monitor', 1.04, 3.5, 216, 1.0, ['CSS', 'UI/UX Design', 'Frontend Development'], ['family-tree', 'portfolio'], 0],
+    ['web-development', 'Frontend Development', 'Component craft, fluid animation & browser UI architecture', 'core', 'Practicing', 'layers', 1.16, 3.9, 288, 1.15, ['HTML', 'CSS', 'JavaScript', 'UI/UX Design'], ['family-tree', 'portfolio'], 1],
+    ['computer-science', 'Data Structures & Algorithms', 'Algorithmic thinking and core data organization', 'core', 'Practicing', 'git-branch', 1.22, 2.9, 0, 1.18, ['C++', 'Java', 'Operating Systems'], [], 1],
+    ['computer-science', 'Operating Systems', 'Processes, scheduling, memory management, and concurrency', 'core', 'Familiar', 'cpu', 1.06, 3.4, 120, 1.0, ['C', 'Data Structures & Algorithms', 'Computer Networks'], [], 0],
+    ['computer-science', 'Computer Networks', 'Protocols, routing, layered architecture, and security basics', 'learning', 'Learning', 'network', 1.08, 3.8, 240, 1.08, ['Network Security Concepts', 'Cybersecurity Fundamentals'], [], 0],
+    ['ai-emerging-tech', 'Artificial Intelligence', 'Exploring intelligent agents, reasoning systems & applied AI', 'learning', 'Familiar', 'brain', 1.22, 2.8, 0, 1.25, ['Python', 'Machine Learning', 'Prompt Engineering'], ['ai-buddy'], 1],
+    ['ai-emerging-tech', 'Machine Learning', 'Exploring data patterns, model concepts & Python ML workflows', 'learning', 'Learning', 'cpu', 1.12, 3.5, 90, 1.15, ['Python', 'Artificial Intelligence', 'Data Structures & Algorithms'], ['ai-buddy'], 1],
+    ['ai-emerging-tech', 'Prompt Engineering', 'Designing structured, reliable AI prompt systems', 'core', 'Practicing', 'terminal', 1.16, 3.2, 180, 1.2, ['Generative AI Exploration', 'Vibe Coding', 'Artificial Intelligence'], ['ai-buddy'], 1],
+    ['ai-emerging-tech', 'Generative AI Exploration', 'Experimenting with modern generative tooling and rapid ideation', 'learning', 'Learning', 'sparkles', 1.06, 3.9, 270, 1.12, ['Prompt Engineering', 'Vibe Coding'], ['ai-buddy', 'portfolio'], 0],
+    ['cybersecurity', 'Cybersecurity Fundamentals', 'Exploring threat awareness and defensive security basics', 'learning', 'Learning', 'shield', 1.18, 2.9, 0, 1.18, ['Ethical Hacking Learning', 'Network Security Concepts', 'Computer Networks'], [], 1],
+    ['cybersecurity', 'Ethical Hacking Learning', 'Learning ethical security testing concepts responsibly', 'learning', 'Learning', 'lock', 1.08, 3.5, 120, 1.12, ['Cybersecurity Fundamentals', 'Network Security Concepts'], [], 0],
+    ['cybersecurity', 'Network Security Concepts', 'Understanding firewalls, encryption basics & network defense', 'learning', 'Learning', 'network', 1.06, 3.8, 240, 1.08, ['Computer Networks', 'Cybersecurity Fundamentals'], [], 0],
+    ['design-creative', 'UI/UX Design', 'User-centered interface design and interactive clarity', 'core', 'Practicing', 'figma', 1.18, 2.9, 0, 1.15, ['CSS', 'Responsive Design', 'Creative Development'], ['portfolio', 'family-tree'], 1],
+    ['design-creative', 'Creative Development', 'Interactive canvas, 3D WebGL & tactile digital experiences', 'core', 'Practicing', 'wand', 1.16, 3.5, 120, 1.22, ['UI/UX Design', 'JavaScript', 'Vibe Coding'], ['portfolio'], 1],
+    ['design-creative', 'Vibe Coding', 'Rapid AI-assisted software prototyping and iteration', 'core', 'Practicing', 'sparkles', 1.12, 3.7, 240, 1.18, ['Prompt Engineering', 'Creative Development', 'Generative AI Exploration'], ['portfolio'], 0]
   ] as const;
 
   const insSkill = db.prepare(
-    `INSERT INTO skills (category_id, name, description, level, icon_name, icon_url, image_url, is_featured, sort_order, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, '', '', ?, ?, ?, ?)`
+    `INSERT INTO skills (category_id, name, description, level, learning_status, icon_name, icon_url, image_url, planet_size, orbit_radius, orbit_angle, glow_intensity, related_skills_json, project_examples_json, is_featured, sort_order, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
-  skillSeeds.forEach(([catSlug, name, desc, level, icon, feat], idx) => {
-    insSkill.run(catIds.get(catSlug) || 1, name, desc, level, icon, feat, idx, ts, ts);
+  skillSeeds.forEach(([catSlug, name, desc, level, learningStatus, icon, size, orbR, orbA, glow, related, projects, feat], idx) => {
+    insSkill.run(
+      catIds.get(catSlug) || 1,
+      name,
+      desc,
+      level,
+      learningStatus,
+      icon,
+      size,
+      orbR,
+      orbA,
+      glow,
+      JSON.stringify(related),
+      JSON.stringify(projects),
+      feat,
+      idx,
+      ts,
+      ts
+    );
   });
 
   // 5. Seed 7 Existing 3D Staircase Milestones

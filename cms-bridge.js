@@ -39,19 +39,39 @@
     const trigger = document.getElementById('saHoldTrigger');
     if (!trigger) return;
 
+    const saSpan = trigger.querySelector('.brand-stamp');
+    const fill = trigger.querySelector('.sa-hold-ring__fill');
+
     let holdTimer = 0;
+    let rafId = 0;
     let isHolding = false;
     let suppressNextClick = false;
+    let activePointerId = null;
     let startX = 0;
     let startY = 0;
+    let holdStartedAt = 0;
+    let holdDurationMs = 5000;
 
     const resetVisualRing = () => {
-      const fill = trigger.querySelector('.sa-hold-ring__fill');
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       if (fill) {
         fill.style.transition = 'none';
         fill.style.strokeDashoffset = '132';
-        void fill.getBoundingClientRect();
-        fill.style.transition = '';
+      }
+    };
+
+    const tickRing = () => {
+      if (!isHolding) return;
+      const elapsed = performance.now() - holdStartedAt;
+      const progress = Math.max(0, Math.min(1, elapsed / holdDurationMs));
+      if (fill) {
+        fill.style.strokeDashoffset = String((132 * (1 - progress)).toFixed(2));
+      }
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tickRing);
       }
     };
 
@@ -60,6 +80,14 @@
         window.clearTimeout(holdTimer);
         holdTimer = 0;
       }
+      if (activePointerId !== null && trigger.hasPointerCapture?.(activePointerId)) {
+        try {
+          trigger.releasePointerCapture(activePointerId);
+        } catch {
+          // ignore
+        }
+      }
+      activePointerId = null;
       if (isHolding) {
         isHolding = false;
         trigger.classList.remove('is-holding');
@@ -67,57 +95,91 @@
       }
     };
 
-    const startHold = (clientX = 0, clientY = 0) => {
+    const completeHold = () => {
+      if (!isHolding) return;
+      isHolding = false;
+      holdTimer = 0;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (fill) fill.style.strokeDashoffset = '0';
+      suppressNextClick = true;
+      trigger.classList.remove('is-holding');
+      trigger.classList.add('is-hold-complete');
+      window.setTimeout(() => {
+        trigger.classList.remove('is-hold-complete');
+        navigateToAdmin();
+      }, 150);
+    };
+
+    const startHold = (clientX = 0, clientY = 0, pointerId = null) => {
       if (isHolding) return;
-      const durationMs = Math.max(1500, Math.min(15000, Number(accessConfig.saHoldDurationMs) || 5000));
-      trigger.style.setProperty('--sa-hold-ms', `${durationMs}ms`);
+      holdDurationMs = Math.max(1500, Math.min(15000, Number(accessConfig.saHoldDurationMs) || 5000));
+      trigger.style.setProperty('--sa-hold-ms', `${holdDurationMs}ms`);
       resetVisualRing();
 
       isHolding = true;
       suppressNextClick = false;
+      activePointerId = pointerId;
       startX = clientX;
       startY = clientY;
+      holdStartedAt = performance.now();
 
-      window.requestAnimationFrame(() => {
-        if (isHolding) {
-          trigger.classList.add('is-holding');
+      if (pointerId !== null && trigger.setPointerCapture) {
+        try {
+          trigger.setPointerCapture(pointerId);
+        } catch {
+          // ignore
         }
-      });
+      }
 
-      holdTimer = window.setTimeout(() => {
-        if (!isHolding) return;
-        isHolding = false;
-        holdTimer = 0;
-        suppressNextClick = true;
-        trigger.classList.remove('is-holding');
-        trigger.classList.add('is-hold-complete');
-        window.setTimeout(() => {
-          trigger.classList.remove('is-hold-complete');
-          navigateToAdmin();
-        }, 160);
-      }, durationMs);
+      trigger.classList.add('is-holding');
+      rafId = window.requestAnimationFrame(tickRing);
+      holdTimer = window.setTimeout(completeHold, holdDurationMs);
     };
+
+    trigger.addEventListener('dragstart', (e) => {
+      e.preventDefault();
+    });
+    if (saSpan) {
+      saSpan.addEventListener('dragstart', (e) => {
+        e.preventDefault();
+      });
+    }
 
     trigger.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      startHold(e.clientX, e.clientY);
+      startHold(e.clientX, e.clientY, e.pointerId ?? null);
     });
 
     trigger.addEventListener('pointermove', (e) => {
       if (!isHolding) return;
+      if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (dx * dx + dy * dy > 196) {
+      const rect = trigger.getBoundingClientRect();
+      const insideExpandedBox =
+        e.clientX >= rect.left - 14 &&
+        e.clientX <= rect.right + 14 &&
+        e.clientY >= rect.top - 14 &&
+        e.clientY <= rect.bottom + 14;
+      if (!insideExpandedBox && dx * dx + dy * dy > 784) {
         cancelHold();
       }
     });
 
-    trigger.addEventListener('pointerup', cancelHold);
+    trigger.addEventListener('pointerup', (e) => {
+      if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+      cancelHold();
+    });
     trigger.addEventListener('pointercancel', cancelHold);
-    trigger.addEventListener('pointerleave', cancelHold);
+    trigger.addEventListener('lostpointercapture', cancelHold);
     trigger.addEventListener('blur', cancelHold);
-    trigger.addEventListener('contextmenu', () => {
-      if (isHolding) cancelHold();
+    trigger.addEventListener('contextmenu', (e) => {
+      if (isHolding) {
+        e.preventDefault();
+      }
     });
 
     // Keyboard accessibility: holding Enter or Space on the SA logo for 5s opens Admin auth
@@ -127,7 +189,7 @@
           if (e.key === ' ') e.preventDefault();
           return;
         }
-        startHold(0, 0);
+        startHold(0, 0, null);
       }
     });
     trigger.addEventListener('keyup', (e) => {
@@ -185,41 +247,97 @@
     };
   }
 
-  function renderSkillIconSvg(iconName, iconUrl) {
-    if (safeHref(iconUrl)) {
-      return `<img class="skill-item__icon" src="${esc(safeHref(iconUrl))}" alt="" width="16" height="16" style="object-fit:contain;border-radius:3px" />`;
-    }
+  function renderVectorSkillPaths(iconName) {
     switch (String(iconName || 'code')) {
       case 'globe':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+        return '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>';
       case 'cpu':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>';
+        return '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>';
       case 'shield':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z"/></svg>';
+        return '<path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z"/>';
+      case 'lock':
+        return '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
       case 'sparkles':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9L9.5 8 12 3z"/></svg>';
+        return '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>';
       case 'network':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 11l9-4M7.5 13l9 4"/></svg>';
+        return '<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 11l9-4M7.5 13l9 4"/>';
       case 'terminal':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8"/></svg>';
+        return '<path d="M4 17l6-6-6-6M12 19h8"/>';
       case 'layout':
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>';
+        return '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>';
+      case 'coffee':
+        return '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/>';
+      case 'palette':
+        return '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>';
+      case 'zap':
+        return '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>';
+      case 'monitor':
+        return '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>';
+      case 'git-branch':
+        return '<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>';
+      case 'brain':
+        return '<path d="M9.5 2a3.5 3.5 0 0 0-3.2 4.9A3.5 3.5 0 0 0 4 10.5a3.5 3.5 0 0 0 1.4 2.8A3.5 3.5 0 0 0 9.5 19c1.2 0 2-.5 2.5-1.2V4.5A2.5 2.5 0 0 0 9.5 2z"/><path d="M14.5 2a3.5 3.5 0 0 1 3.2 4.9A3.5 3.5 0 0 1 20 10.5a3.5 3.5 0 0 1-1.4 2.8A3.5 3.5 0 0 1 14.5 19c-1.2 0-2-.5-2.5-1.2V4.5A2.5 2.5 0 0 1 14.5 2z"/>';
+      case 'wand':
+        return '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/>';
+      case 'figma':
+        return '<path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z"/><path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z"/><path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z"/><path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z"/><path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z"/>';
+      case 'database':
+        return '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>';
+      case 'cloud':
+        return '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>';
+      case 'layers':
+        return '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>';
+      case 'server':
+        return '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>';
+      case 'smartphone':
+        return '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>';
+      case 'box':
+        return '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>';
+      case 'file-code':
+        return '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>';
+      case 'bug':
+        return '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="m19 7-3 2"/><path d="m5 7 3 2"/><path d="m19 19-3-2"/><path d="m5 19 3-2"/><path d="M20 13h-4"/><path d="M4 13h4"/><path d="m10 4 1 2"/><path d="m14 4-1 2"/>';
+      case 'gauge':
+        return '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>';
+      case 'key':
+        return '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>';
+      case 'bot':
+        return '<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>';
+      case 'compass':
+        return '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>';
+      case 'wrench':
+        return '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>';
+      case 'book-open':
+        return '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>';
+      case 'award':
+        return '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>';
+      case 'eye':
+        return '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
+      case 'braces':
+        return '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>';
+      case 'binary':
+        return '<rect x="14" y="14" width="4" height="6" rx="2"/><rect x="6" y="4" width="4" height="6" rx="2"/><path d="M6 20h4"/><path d="M14 10h4"/><path d="M6 14h2v6"/><path d="M14 4h2v6"/>';
+      case 'blocks':
+        return '<rect x="14" y="3" width="7" height="7" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/>';
       default:
-        return '<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>';
+        return '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>';
     }
   }
 
-  function renderCategoryHeaderIcon(iconName) {
-    switch (String(iconName || 'code')) {
-      case 'globe':
-        return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
-      case 'cpu':
-        return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8L7 17M17 7l2.8-2.8"/></svg>';
-      case 'sparkles':
-        return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
-      default:
-        return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>';
+  function renderSkillIconSvg(iconName, iconUrl, iconFit, iconPosition) {
+    if (safeHref(iconUrl)) {
+      const fit = iconFit === 'cover' ? 'cover' : 'contain';
+      const pos = String(iconPosition || 'center').replace(/[^a-zA-Z0-9 %.-]/g, '');
+      return `<img class="skill-item__icon" src="${esc(safeHref(iconUrl))}" alt="" width="18" height="18" style="object-fit:${fit};object-position:${esc(pos)};border-radius:3px" />`;
     }
+    return `<svg class="skill-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${renderVectorSkillPaths(iconName)}</svg>`;
+  }
+
+  function renderCategoryHeaderIcon(iconName, iconUrl) {
+    if (safeHref(iconUrl)) {
+      return `<img class="skill-icon-ring__img" src="${esc(safeHref(iconUrl))}" alt="" width="28" height="28" />`;
+    }
+    return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${renderVectorSkillPaths(iconName)}</svg>`;
   }
 
   function renderSocialSvg(platform) {
@@ -374,11 +492,12 @@
     if (window.__SA_VISUALS__ && typeof window.__SA_VISUALS__.setSettings === 'function') {
       window.__SA_VISUALS__.setSettings(animations);
     }
-    if (
-      window.__SA_SKILL_CONSTELLATION__ &&
-      typeof window.__SA_SKILL_CONSTELLATION__.setMotionEnabled === 'function'
-    ) {
-      window.__SA_SKILL_CONSTELLATION__.setMotionEnabled(animations.characterMotion !== false);
+    if (window.__SA_SKILL_CONSTELLATION__) {
+      if (typeof window.__SA_SKILL_CONSTELLATION__.setSettings === 'function') {
+        window.__SA_SKILL_CONSTELLATION__.setSettings(animations);
+      } else if (typeof window.__SA_SKILL_CONSTELLATION__.setMotionEnabled === 'function') {
+        window.__SA_SKILL_CONSTELLATION__.setMotionEnabled(animations.characterMotion !== false);
+      }
     }
 
     if (window.__SA_JOURNEY3D__ && typeof window.__SA_JOURNEY3D__.setSettings === 'function') {
@@ -647,10 +766,28 @@
 
     // 5c. Hero & Identity
     const fullName = t('profile', 'main', 'fullName', profile.fullName || 'Sarthak Ambulkar');
+    const saTriggerEl = document.getElementById('saHoldTrigger');
     const stampEl = document.querySelector('#saHoldTrigger .brand-stamp');
     const brandNameEl = document.querySelector('#saHoldTrigger .brand-name');
     if (stampEl && profile.initials) stampEl.textContent = profile.initials;
     if (brandNameEl) brandNameEl.textContent = fullName;
+
+    if (saTriggerEl) {
+      const existingAvatar = saTriggerEl.querySelector('.nav-profile-avatar');
+      const navImgSrc = safeHref(profile.heroImage);
+      if (profile.showNavAvatar && navImgSrc) {
+        const avatarImg = existingAvatar || document.createElement('img');
+        avatarImg.className = 'nav-profile-avatar';
+        avatarImg.src = navImgSrc;
+        avatarImg.alt = profile.heroImageAlt || fullName;
+        avatarImg.style.objectPosition = profile.heroImagePosition || 'center center';
+        if (!existingAvatar && brandNameEl) {
+          saTriggerEl.insertBefore(avatarImg, brandNameEl);
+        }
+      } else if (existingAvatar) {
+        existingAvatar.remove();
+      }
+    }
 
     const footerCopyrightP = document.querySelector('.footer-inner p:first-child');
     if (footerCopyrightP) {
@@ -695,9 +832,18 @@
     }
 
     const heroImgEl = document.querySelector('#home .hero-frame__img');
-    if (heroImgEl && safeHref(profile.heroImage)) {
-      heroImgEl.src = safeHref(profile.heroImage);
-      if (profile.heroImageAlt) heroImgEl.alt = profile.heroImageAlt;
+    if (heroImgEl) {
+      const heroSrc = safeHref(profile.heroImage);
+      if (heroSrc) {
+        heroImgEl.src = heroSrc;
+        heroImgEl.style.display = '';
+        heroImgEl.style.objectPosition = profile.heroImagePosition || '';
+        if (profile.heroImageAlt) heroImgEl.alt = profile.heroImageAlt;
+        heroImgEl.parentElement?.classList.remove('is-broken');
+      } else if (profile.heroImage === '') {
+        heroImgEl.style.display = 'none';
+        heroImgEl.parentElement?.classList.add('is-broken');
+      }
     }
 
     const heroStickerEl = document.querySelector('#home .hero-note-sticker');
@@ -705,22 +851,44 @@
       heroStickerEl.textContent = profile.heroSticker;
     }
 
-    // Marquee Ribbon from Interests
+    // Marquee Ribbon (moving line div) from Profile Interests
     const marqueeTrack = document.getElementById('marqueeTrack');
-    if (marqueeTrack && Array.isArray(profile.interests) && profile.interests.length) {
-      const markup = profile.interests
-        .map((item) => `<span>${esc(item)}</span><em aria-hidden="true">&#10022;</em>`)
-        .join('');
-      marqueeTrack.innerHTML = `
-        <div class="marquee-group">${markup}</div>
-        <div class="marquee-group" aria-hidden="true">${markup}</div>
-      `;
+    if (marqueeTrack && Array.isArray(profile.interests)) {
+      const cleanItems = profile.interests.map((s) => String(s || '').trim()).filter(Boolean);
+      if (cleanItems.length) {
+        const paddedItems = [];
+        const minGroupItems = 6;
+        while (paddedItems.length < Math.max(cleanItems.length, minGroupItems)) {
+          paddedItems.push(...cleanItems);
+          if (cleanItems.length >= minGroupItems) break;
+        }
+        const markup = paddedItems
+          .map((item) => `<span>${esc(item)}</span><em aria-hidden="true">&#10022;</em>`)
+          .join('');
+        marqueeTrack.innerHTML = `
+          <div class="marquee-group">${markup}</div>
+          <div class="marquee-group" aria-hidden="true">${markup}</div>
+        `;
+      }
     }
 
     // 5d. About Section, Polaroid, Metrics & Pillars
     const polaroidImg = document.querySelector('.polaroid-photo img');
-    if (polaroidImg && safeHref(profile.polaroidImage)) {
-      polaroidImg.src = safeHref(profile.polaroidImage);
+    if (polaroidImg) {
+      const syncEverywhere = profile.syncProfileImageEverywhere !== false;
+      const effectiveSrc = syncEverywhere
+        ? safeHref(profile.heroImage) || safeHref(profile.polaroidImage)
+        : safeHref(profile.polaroidImage) || safeHref(profile.heroImage);
+      if (effectiveSrc) {
+        polaroidImg.src = effectiveSrc;
+        polaroidImg.style.display = '';
+        if (profile.heroImageAlt) polaroidImg.alt = profile.heroImageAlt;
+        if (profile.heroImagePosition) {
+          polaroidImg.style.objectPosition = profile.heroImagePosition;
+        }
+      } else if (profile.heroImage === '' && (!profile.polaroidImage || syncEverywhere)) {
+        polaroidImg.style.display = 'none';
+      }
     }
     const polaroidCap = document.querySelector('.polaroid-caption');
     if (polaroidCap && profile.polaroidCaption) {
@@ -859,7 +1027,8 @@
     // 5f. Technical Skills Grid (Clean categorisation — ZERO proficiency percentages)
     const skillsGrid = document.querySelector('#skills .skills-grid');
     const categories = Array.isArray(data.skillCategories) ? data.skillCategories : [];
-    const skillsList = Array.isArray(data.skills) ? data.skills : [];
+    const rawSkillsList = Array.isArray(data.skills) ? data.skills : [];
+    const skillsList = data.isPreview ? rawSkillsList : rawSkillsList.filter((s) => s.status !== 'draft');
     if (skillsGrid && categories.length) {
       skillsGrid.innerHTML = categories
         .map((cat) => {
@@ -867,7 +1036,7 @@
           return `
             <article class="skill-category reveal is-visible">
               <div class="skill-category__header">
-                <div class="skill-icon-ring" aria-hidden="true">${renderCategoryHeaderIcon(cat.icon_name)}</div>
+                <div class="skill-icon-ring" aria-hidden="true">${renderCategoryHeaderIcon(cat.icon_name, cat.icon_url)}</div>
                 <div>
                   <h3 class="skill-category__title">${esc(cat.name)}</h3>
                   <p class="skill-category__sub">${esc(cat.subtitle || '')}</p>
@@ -880,13 +1049,17 @@
                         .map((sk) => {
                           const lvl = sk.level === 'learning' ? 'learning' : 'core';
                           const skName = t('skill', String(sk.id), 'name', sk.name);
+                          const badgeLabel =
+                            (sk.learning_status && String(sk.learning_status).trim()) ||
+                            (sk.proficiency && String(sk.proficiency).trim()) ||
+                            (lvl === 'learning' ? 'Learning' : 'Practicing');
                           return `
                           <div class="skill-item" data-level="${lvl}" title="${esc(sk.description || '')}">
                             <span class="skill-item__left">
-                              ${renderSkillIconSvg(sk.icon_name, sk.icon_url)}
+                              ${renderSkillIconSvg(sk.icon_name, sk.icon_url, sk.icon_fit, sk.icon_position)}
                               ${esc(skName)}
                             </span>
-                            <span class="skill-level skill-level--${lvl}">${lvl === 'learning' ? 'Learning' : 'Core'}</span>
+                            <span class="skill-level skill-level--${lvl}">${esc(badgeLabel)}</span>
                           </div>`;
                         })
                         .join('')
@@ -905,7 +1078,7 @@
       });
 
       if (window.__SA_SKILL_CONSTELLATION__) {
-        window.__SA_SKILL_CONSTELLATION__.setData(categories, skillsList);
+        window.__SA_SKILL_CONSTELLATION__.setData(categories, skillsList, projects, data.settings?.animations);
         window.__SA_SKILL_CONSTELLATION__.setFilter(activeFilter);
       }
     }
@@ -941,8 +1114,13 @@
     const localizedMilestones = milestones.map((m) => ({
       ...m,
       title: t('milestone', m.slug, 'title', m.title),
+      subtitle: t('milestone', m.slug, 'subtitle', m.subtitle),
       short_desc: t('milestone', m.slug, 'short_desc', m.short_desc),
-      summary: t('milestone', m.slug, 'summary', m.summary)
+      summary: t('milestone', m.slug, 'summary', m.summary),
+      date_label: m.date_label || '',
+      location: m.location || '',
+      image_url: m.image_url || '',
+      icon_name: m.icon_name || ''
     }));
     if (window.__SA_JOURNEY3D__ && typeof window.__SA_JOURNEY3D__.setMilestones === 'function') {
       window.__SA_JOURNEY3D__.setMilestones(localizedMilestones);
@@ -955,12 +1133,15 @@
 
     // 5h. Optional Credentials & Experience Showcase Section (when toggled visible in Pages Manager)
     const pages = Array.isArray(data.pages) ? data.pages : [];
-    const showExp = pages.some((p) => p.slug === 'experience' && Boolean(p.is_visible));
-    const showAch = pages.some((p) => p.slug === 'achievements' && Boolean(p.is_visible));
-    const showCert = pages.some((p) => p.slug === 'certifications' && Boolean(p.is_visible));
+    const isPageVisible = (p) => Boolean(p && (p.isVisible ?? p.is_visible) && (data.isPreview || p.status !== 'draft'));
+    const credSlugs = ['experience', 'achievements', 'certifications'];
+    const visibleCredPages = credSlugs
+      .map((slug) => pages.find((p) => p.slug === slug))
+      .filter((p) => isPageVisible(p))
+      .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
 
     let credSec = document.getElementById('credentials');
-    if (showExp || showAch || showCert) {
+    if (visibleCredPages.length > 0) {
       if (!credSec) {
         credSec = document.createElement('section');
         credSec.id = 'credentials';
@@ -972,59 +1153,101 @@
         }
       }
 
-      const cards = [];
-      if (showExp) {
-        (data.experience || []).forEach((e) => {
-          cards.push(`
-            <article class="cms-cred-card">
-              <span class="cms-cred-card__kicker">Experience &middot; ${esc(e.date_range)}</span>
-              <h3 class="cms-cred-card__title">${esc(e.role)}</h3>
-              <p class="cms-cred-card__meta">${esc(e.organization)}${e.location ? ` · ${esc(e.location)}` : ''}</p>
-              <p class="cms-cred-card__desc">${esc(e.description)}</p>
-            </article>`);
-        });
-      }
-      if (showAch) {
-        (data.achievements || []).forEach((a) => {
-          cards.push(`
-            <article class="cms-cred-card">
-              <span class="cms-cred-card__kicker">${esc(a.category || 'Achievement')}${a.date_label ? ` · ${esc(a.date_label)}` : ''}</span>
-              <h3 class="cms-cred-card__title">${esc(a.title)}</h3>
-              <p class="cms-cred-card__meta">${esc(a.issuer_or_event || '')}</p>
-              <p class="cms-cred-card__desc">${esc(a.description)}</p>
-            </article>`);
-        });
-      }
-      if (showCert) {
-        (data.certifications || []).forEach((c) => {
-          const mediaHref = safeHref(c.media_url);
-          const verifyHref = safeHref(c.verify_url);
-          cards.push(`
-            <article class="cms-cred-card">
-              <span class="cms-cred-card__kicker">Certification${c.issue_date ? ` · ${esc(c.issue_date)}` : ''}</span>
-              <h3 class="cms-cred-card__title">${esc(c.name)}</h3>
-              <p class="cms-cred-card__meta">${esc(c.organization || '')}${c.credential_id ? ` · ID: ${esc(c.credential_id)}` : ''}</p>
-              <p class="cms-cred-card__desc">${esc(c.description || '')}</p>
-              ${
-                mediaHref || verifyHref
-                  ? `<div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
-                      ${mediaHref ? `<a class="btn btn-paper" style="padding:6px 12px;font-size:0.78rem" href="${esc(mediaHref)}" target="_blank" rel="noopener noreferrer">View Document</a>` : ''}
-                      ${verifyHref ? `<a class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem" href="${esc(verifyHref)}" target="_blank" rel="noopener noreferrer">Verify Credential</a>` : ''}
-                    </div>`
-                  : ''
-              }
-            </article>`);
-        });
-        (data.education || []).forEach((ed) => {
-          cards.push(`
-            <article class="cms-cred-card">
-              <span class="cms-cred-card__kicker">Education${ed.date_range ? ` · ${esc(ed.date_range)}` : ''}</span>
-              <h3 class="cms-cred-card__title">${esc(ed.degree)}${ed.field_of_study ? ` — ${esc(ed.field_of_study)}` : ''}</h3>
-              <p class="cms-cred-card__meta">${esc(ed.institution)}${ed.location ? ` · ${esc(ed.location)}` : ''}</p>
-              <p class="cms-cred-card__desc">${esc(ed.description || '')}</p>
-            </article>`);
-        });
-      }
+      const renderGroup = (page) => {
+        const cards = [];
+        if (page.slug === 'experience') {
+          (data.experience || []).forEach((e) => {
+            const imgSrc = safeHref(e.image_url);
+            const extHref = safeHref(e.link_url);
+            const resps = Array.isArray(e.responsibilities) ? e.responsibilities.filter(Boolean) : [];
+            cards.push(`
+              <article class="cms-cred-card">
+                ${imgSrc ? `<div class="cms-cred-card__media"><img src="${esc(imgSrc)}" alt="${esc(e.organization || e.role)}" loading="lazy" /></div>` : ''}
+                <span class="cms-cred-card__kicker">Experience${e.date_range ? ` · ${esc(e.date_range)}` : ''}</span>
+                <h3 class="cms-cred-card__title">${esc(e.role)}</h3>
+                <p class="cms-cred-card__meta">${esc(e.organization)}${e.location ? ` · ${esc(e.location)}` : ''}</p>
+                ${e.description ? `<p class="cms-cred-card__desc">${esc(e.description)}</p>` : ''}
+                ${
+                  resps.length
+                    ? `<ul class="cms-cred-list">${resps.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`
+                    : ''
+                }
+                ${
+                  extHref
+                    ? `<div class="cms-cred-card__actions"><a class="btn btn-paper cms-cred-btn" href="${esc(extHref)}" target="_blank" rel="noopener noreferrer">View Details</a></div>`
+                    : ''
+                }
+              </article>`);
+          });
+        } else if (page.slug === 'achievements') {
+          (data.achievements || []).forEach((a) => {
+            const imgSrc = safeHref(a.image_url);
+            const linkHref = safeHref(a.link_url);
+            cards.push(`
+              <article class="cms-cred-card">
+                ${imgSrc ? `<div class="cms-cred-card__media"><img src="${esc(imgSrc)}" alt="${esc(a.title)}" loading="lazy" /></div>` : ''}
+                <span class="cms-cred-card__kicker">${esc(a.category || 'Achievement')}${a.date_label ? ` · ${esc(a.date_label)}` : ''}</span>
+                <h3 class="cms-cred-card__title">${esc(a.title)}</h3>
+                ${a.issuer_or_event ? `<p class="cms-cred-card__meta">${esc(a.issuer_or_event)}</p>` : ''}
+                ${a.description ? `<p class="cms-cred-card__desc">${esc(a.description)}</p>` : ''}
+                ${
+                  linkHref
+                    ? `<div class="cms-cred-card__actions"><a class="btn btn-paper cms-cred-btn" href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer">View Proof</a></div>`
+                    : ''
+                }
+              </article>`);
+          });
+        } else if (page.slug === 'certifications') {
+          (data.certifications || []).forEach((c) => {
+            const mediaHref = safeHref(c.media_url);
+            const verifyHref = safeHref(c.verify_url);
+            cards.push(`
+              <article class="cms-cred-card">
+                <span class="cms-cred-card__kicker">Certification${c.issue_date ? ` · ${esc(c.issue_date)}` : ''}</span>
+                <h3 class="cms-cred-card__title">${esc(c.name)}</h3>
+                <p class="cms-cred-card__meta">${esc(c.organization || '')}${c.credential_id ? ` · ID: ${esc(c.credential_id)}` : ''}</p>
+                ${c.description ? `<p class="cms-cred-card__desc">${esc(c.description)}</p>` : ''}
+                ${
+                  mediaHref || verifyHref
+                    ? `<div class="cms-cred-card__actions">
+                        ${mediaHref ? `<a class="btn btn-paper cms-cred-btn" href="${esc(mediaHref)}" target="_blank" rel="noopener noreferrer">View Document</a>` : ''}
+                        ${verifyHref ? `<a class="btn btn-primary cms-cred-btn" href="${esc(verifyHref)}" target="_blank" rel="noopener noreferrer">Verify Credential</a>` : ''}
+                      </div>`
+                    : ''
+                }
+              </article>`);
+          });
+          (data.education || []).forEach((ed) => {
+            const docHref = safeHref(ed.doc_url);
+            cards.push(`
+              <article class="cms-cred-card">
+                <span class="cms-cred-card__kicker">Education${ed.date_range ? ` · ${esc(ed.date_range)}` : ''}</span>
+                <h3 class="cms-cred-card__title">${esc(ed.degree)}${ed.field_of_study ? ` — ${esc(ed.field_of_study)}` : ''}</h3>
+                <p class="cms-cred-card__meta">${esc(ed.institution)}${ed.location ? ` · ${esc(ed.location)}` : ''}</p>
+                ${ed.description ? `<p class="cms-cred-card__desc">${esc(ed.description)}</p>` : ''}
+                ${
+                  docHref
+                    ? `<div class="cms-cred-card__actions"><a class="btn btn-paper cms-cred-btn" href="${esc(docHref)}" target="_blank" rel="noopener noreferrer">Academic Record</a></div>`
+                    : ''
+                }
+              </article>`);
+          });
+        }
+
+        return `
+          <div id="${esc(page.slug)}" class="cms-cred-group">
+            <div class="cms-cred-group__head">
+              <span class="cms-cred-card__kicker">${esc(page.hero_subtitle || page.title)}</span>
+              <h3 class="cms-cred-group__title">${esc(page.hero_title || page.title)}</h3>
+              ${page.description ? `<p class="cms-cred-group__desc">${esc(page.description)}</p>` : ''}
+            </div>
+            ${
+              cards.length
+                ? `<div class="cms-credentials-grid">${cards.join('')}</div>`
+                : `<p class="cms-cred-group__empty">Entries added in the CMS for ${esc(page.title)} will appear here.</p>`
+            }
+          </div>`;
+      };
 
       credSec.innerHTML = `
         <div class="container">
@@ -1032,8 +1255,8 @@
             <h2 class="section-heading">Experience &amp; <span class="text-red">Credentials</span></h2>
             <p class="section-subtitle">Academic background, hands-on engineering practice, achievements, and certifications.</p>
           </header>
-          <div class="cms-credentials-grid">
-            ${cards.join('')}
+          <div class="cms-cred-groups">
+            ${visibleCredPages.map(renderGroup).join('')}
           </div>
         </div>`;
     } else if (credSec) {
@@ -1053,7 +1276,7 @@
     pages.forEach((p) => {
       const target = visibilityMap[p.slug];
       if (target) {
-        target.hidden = !p.is_visible;
+        target.hidden = !(p.isVisible ?? p.is_visible);
       }
     });
 

@@ -98,13 +98,13 @@
   /* ===== SCROLL ENGINE (PROGRESS, SCROLLSPY, PARALLAX, BACK TO TOP) ===== */
   const progressBar = $('#scrollProgressBar');
   const toTopBtn = $('#toTopBtn');
-  const sections = $$('main section[id]');
   const parallaxNodes = $$('[data-parallax]');
   let scrollQueued = false;
 
   const updateScrollState = () => {
     const scrollY = window.scrollY;
     const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const activeSections = $$('main section[id]').filter((sec) => !sec.hidden);
 
     if (progressBar) {
       const pct = maxScroll > 0 ? Math.min(100, (scrollY / maxScroll) * 100) : 0;
@@ -115,8 +115,8 @@
       toTopBtn.classList.toggle('is-visible', scrollY > 640);
     }
 
-    let activeId = 'home';
-    sections.forEach((sec) => {
+    let activeId = activeSections[0]?.id || 'home';
+    activeSections.forEach((sec) => {
       if (scrollY >= sec.offsetTop - 160) {
         activeId = sec.id;
       }

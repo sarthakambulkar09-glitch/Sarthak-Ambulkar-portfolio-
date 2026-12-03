@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-// 3D Cinematic Identity & Kinetic Typography Loader
-// Introduces Sarthak Ambulkar (B.Tech CSE · PVPIT Pune) across 6 choreographed scenes
-// culminating in a fly-through of the 3D Crimson Portal into the existing portfolio.
+// Interactive Personal Identity HUD & 3D Crimson Loading Experience
+// Introduces Sarthak Ambulkar (Computer Engineering Student · PVPIT Pune) across 6 stages,
+// featuring 3D metallic "SA", letter-by-letter metallic reveal, holographic education module,
+// interactive 8-node professional identity constellation, and 3D Crimson Portal entrance.
 (() => {
   const loaderEl = document.getElementById('kt-loader');
   if (!loaderEl) return;
@@ -23,20 +24,223 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
   const canvasWrap = document.getElementById('ktCanvasWrap');
   const progressFill = document.getElementById('ktProgressFill');
+  const progressPctEl = document.getElementById('ktProgressPct');
+  const readyPctEl = document.getElementById('ktReadyPct');
   const statusTextEl = loaderEl.querySelector('.kt-status-text');
   const skipBtn = document.getElementById('ktSkipBtn');
   const scenePips = [...loaderEl.querySelectorAll('.kt-scene-pip')];
-  const mindsetWords = [...loaderEl.querySelectorAll('.kt-mindset-word')];
 
-  const SCENE_STATUS = {
-    1: '01 · IDENTITY INITIALIZED',
-    2: '02 · ACADEMIC ENVIRONMENT — PVPIT PUNE',
-    3: '03 · ENGINEERING MINDSET',
-    4: '04 · TECHNICAL UNIVERSE',
-    5: '05 · THINK. BUILD. INNOVATE.',
-    6: 'ENTERING PORTFOLIO'
+  const heroNameEl = document.getElementById('ktHeroName');
+  const constellationEyebrowEl = document.getElementById('ktConstellationEyebrow');
+  const nodeRingEl = document.getElementById('ktNodeRing');
+  const spokesGroupEl = document.getElementById('ktConstellationSpokes');
+  const centralHubEl = document.getElementById('ktCentralHub');
+  const inspectorEl = document.getElementById('ktHoloInspector');
+  const inspectorIconEl = document.getElementById('ktInspectorIcon');
+  const inspectorIndexEl = document.getElementById('ktInspectorIndex');
+  const inspectorTitleEl = document.getElementById('ktInspectorTitle');
+  const inspectorDescEl = document.getElementById('ktInspectorDesc');
+  const inspectorSyncEl = document.getElementById('ktInspectorSync');
+
+  const STAGE_STATUS = {
+    1: 'STAGE 01 · BRAND INITIALIZATION — SA',
+    2: 'STAGE 02 · PERSONAL IDENTITY — SARTHAK AMBULKAR',
+    3: 'STAGE 03 · EDUCATION SCAN — PVPIT PUNE',
+    4: 'STAGE 04 · PROFESSIONAL IDENTITY CONSTELLATION',
+    5: 'STAGE 05 · IDENTITY SYNCHRONIZATION PULSE',
+    6: 'STAGE 06 · IDENTITY SYNCHRONIZED · PORTFOLIO READY'
   };
 
+  // Exact 8 Professional Identities
+  const IDENTITIES = [
+    {
+      title: 'Problem Solver',
+      summary: 'Breaking down ambiguous engineering constraints into clear, structured, verifiable steps.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>'
+    },
+    {
+      title: 'Critical Thinker',
+      summary: 'Questioning assumptions systematically and evaluating trade-offs before committing to architecture.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>'
+    },
+    {
+      title: 'Aspiring Software Developer',
+      summary: 'Building foundational fluency in C, C++, Python, Java, Data Structures, and clean engineering habits.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
+    },
+    {
+      title: 'Web Development Enthusiast',
+      summary: 'Crafting responsive HTML, CSS, JavaScript, and interactive full-stack interfaces with smooth motion.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+    },
+    {
+      title: 'AI/ML Enthusiast',
+      summary: 'Exploring machine learning concepts, applied Python tooling, and intelligent student workflows.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>'
+    },
+    {
+      title: 'Prompt Engineer',
+      summary: 'Designing structured instruction workflows and context precision to turn AI tools into practical assistants.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+    },
+    {
+      title: 'Cybersecurity Enthusiast',
+      summary: 'Studying computer networking, defensive system thinking, and ethical security fundamentals.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+    },
+    {
+      title: 'Creative Technologist',
+      summary: 'Bridging UI/UX craft, spatial 3D visuals, and practical code to turn ideas into memorable products.',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>'
+    }
+  ];
+
+  // Build letter-by-letter metallic spans for SARTHAK AMBULKAR
+  if (heroNameEl) {
+    const words = ['SARTHAK', 'AMBULKAR'];
+    heroNameEl.innerHTML = '';
+    let charIndex = 0;
+    words.forEach((word) => {
+      const wordSpan = document.createElement('span');
+      wordSpan.className = 'kt-name-word';
+      for (const ch of word) {
+        const chSpan = document.createElement('span');
+        chSpan.className = 'kt-char';
+        chSpan.style.setProperty('--char-idx', String(charIndex));
+        chSpan.textContent = ch;
+        wordSpan.appendChild(chSpan);
+        charIndex += 1;
+      }
+      heroNameEl.appendChild(wordSpan);
+    });
+  }
+
+  // Build 8 interactive constellation nodes + SVG spokes connected to central SA (260, 260)
+  const nodeButtons = [];
+  const spokeBaseLines = [];
+  const spokePulseLines = [];
+  const spokeAnchors = [];
+  let activeNodeIdx = 0;
+  let unlockedCount = 1;
+  let userPinnedNode = false;
+
+  if (nodeRingEl && spokesGroupEl) {
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const center = 260;
+    const radiusSvg = 204;
+
+    IDENTITIES.forEach((item, idx) => {
+      const angleRad = (-90 + idx * 45) * (Math.PI / 180);
+      const xSvg = center + Math.cos(angleRad) * radiusSvg;
+      const ySvg = center + Math.sin(angleRad) * radiusSvg;
+      const xPct = (xSvg / 520) * 100;
+      const yPct = (ySvg / 520) * 100;
+
+      // Base connecting line + animated pulse line (from outer node toward SA center)
+      const baseLine = document.createElementNS(svgNs, 'line');
+      baseLine.setAttribute('x1', xSvg.toFixed(1));
+      baseLine.setAttribute('y1', ySvg.toFixed(1));
+      baseLine.setAttribute('x2', String(center));
+      baseLine.setAttribute('y2', String(center));
+      baseLine.setAttribute('class', 'kt-spoke-base');
+      spokesGroupEl.appendChild(baseLine);
+      spokeBaseLines.push(baseLine);
+
+      const pulseLine = document.createElementNS(svgNs, 'line');
+      pulseLine.setAttribute('x1', xSvg.toFixed(1));
+      pulseLine.setAttribute('y1', ySvg.toFixed(1));
+      pulseLine.setAttribute('x2', String(center));
+      pulseLine.setAttribute('y2', String(center));
+      pulseLine.setAttribute('class', 'kt-spoke-pulse');
+      spokesGroupEl.appendChild(pulseLine);
+      spokePulseLines.push(pulseLine);
+
+      const anchor = document.createElementNS(svgNs, 'circle');
+      anchor.setAttribute('cx', xSvg.toFixed(1));
+      anchor.setAttribute('cy', ySvg.toFixed(1));
+      anchor.setAttribute('r', '5.5');
+      anchor.setAttribute('class', 'kt-spoke-anchor');
+      spokesGroupEl.appendChild(anchor);
+      spokeAnchors.push(anchor);
+
+      // Interactive DOM identity node
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'kt-id-node';
+      btn.setAttribute('role', 'listitem');
+      btn.dataset.nodeIdx = String(idx);
+      btn.style.setProperty('--nx', `${xPct.toFixed(2)}%`);
+      btn.style.setProperty('--ny', `${yPct.toFixed(2)}%`);
+      btn.innerHTML = `<span class="kt-id-node__icon" aria-hidden="true">${item.icon}</span><span class="kt-id-node__label">${item.title}</span>`;
+
+      const activate = () => {
+        userPinnedNode = true;
+        unlockedCount = IDENTITIES.length;
+        selectIdentityNode(idx, true);
+      };
+
+      btn.addEventListener('mouseenter', activate);
+      btn.addEventListener('focus', activate);
+      btn.addEventListener('click', activate);
+
+      nodeRingEl.appendChild(btn);
+      nodeButtons.push(btn);
+    });
+  }
+
+  function selectIdentityNode(idx, triggerScan = false) {
+    activeNodeIdx = Math.max(0, Math.min(IDENTITIES.length - 1, idx));
+    const item = IDENTITIES[activeNodeIdx];
+
+    nodeButtons.forEach((btn, i) => {
+      const unlocked = i < unlockedCount || currentScene >= 5;
+      btn.classList.toggle('is-unlocked', unlocked);
+      btn.classList.toggle('is-active', i === activeNodeIdx);
+    });
+
+    spokeBaseLines.forEach((line, i) => {
+      const unlocked = i < unlockedCount || currentScene >= 5;
+      line.classList.toggle('is-unlocked', unlocked);
+      line.classList.toggle('is-active', i === activeNodeIdx || currentScene === 5);
+    });
+
+    spokePulseLines.forEach((line, i) => {
+      line.classList.toggle('is-flowing', i === activeNodeIdx || currentScene === 5);
+    });
+
+    spokeAnchors.forEach((anchor, i) => {
+      const unlocked = i < unlockedCount || currentScene >= 5;
+      anchor.classList.toggle('is-unlocked', unlocked);
+      anchor.classList.toggle('is-active', i === activeNodeIdx || currentScene === 5);
+    });
+
+    if (inspectorIconEl) inspectorIconEl.innerHTML = item.icon;
+    if (inspectorIndexEl) {
+      inspectorIndexEl.textContent = `Identity Module 0${activeNodeIdx + 1} of 0${IDENTITIES.length}`;
+    }
+    if (inspectorTitleEl) inspectorTitleEl.textContent = item.title;
+    if (inspectorDescEl) inspectorDescEl.textContent = item.summary;
+    if (inspectorSyncEl) {
+      inspectorSyncEl.textContent = currentScene === 5 ? 'Synchronized' : 'Node Active';
+    }
+
+    if (triggerScan && inspectorEl && !reducedMotion) {
+      inspectorEl.classList.remove('is-updating');
+      void inspectorEl.offsetWidth;
+      inspectorEl.classList.add('is-updating');
+    }
+  }
+
+  if (centralHubEl) {
+    centralHubEl.addEventListener('click', () => {
+      userPinnedNode = false;
+      unlockedCount = IDENTITIES.length;
+      const next = (activeNodeIdx + 1) % IDENTITIES.length;
+      selectIdentityNode(next, true);
+    });
+  }
+
+  // Real Loading Readiness Tracking
   let targetProgress = document.readyState === 'loading' ? 0.25 : 0.45;
   let visualProgress = 0.14;
   let currentScene = 1;
@@ -45,7 +249,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
   let isDone = false;
   let rafId = 0;
 
-  // Interactive pointer state
   let mxTarget = 0;
   let myTarget = 0;
   let mxCurrent = 0;
@@ -58,14 +261,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
   const startTime = performance.now();
 
-  // Scene schedule in ms (auto-sequence runs cleanly ~8.2s, or user can jump/enter anytime)
+  // Coordinated 6-Stage Storytelling Schedule (~9.6s total, instant skip/Enter anytime)
   const SCENE_THRESHOLDS = [
     { scene: 1, at: 0 },
-    { scene: 2, at: 1450 },
-    { scene: 3, at: 2850 },
-    { scene: 4, at: 4450 },
-    { scene: 5, at: 6750 },
-    { scene: 6, at: 8200 }
+    { scene: 2, at: 1250 },
+    { scene: 3, at: 2800 },
+    { scene: 4, at: 4300 },
+    { scene: 5, at: 7500 },
+    { scene: 6, at: 8900 }
   ];
 
   const setProgressFloor = (val) => {
@@ -113,33 +316,33 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     window.addEventListener('load', () => setProgressFloor(1), { once: true });
   }
 
-  /* ===== THREE.JS 3D METALLIC "SA", ACADEMIC ENVIRONMENT & CRIMSON PORTAL ===== */
+  /* ===== THREE.JS 3D METALLIC "SA", HUD RINGS, PARTICLES & CRIMSON PORTAL ===== */
   function createExtrudedSA() {
     const group = new THREE.Group();
 
     const chromeMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe9eef5,
-      roughness: 0.16,
-      metalness: 0.9,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.14
+      color: 0xf0f4f8,
+      roughness: 0.15,
+      metalness: 0.92,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.12
     });
 
     const bevelSideMat = new THREE.MeshStandardMaterial({
       color: 0x555b64,
       roughness: 0.34,
-      metalness: 0.8
+      metalness: 0.82
     });
 
     const crimsonAccentMat = new THREE.MeshStandardMaterial({
       color: 0xdc263b,
       emissive: 0xdc263b,
-      emissiveIntensity: 1.15,
-      roughness: 0.22,
+      emissiveIntensity: 1.25,
+      roughness: 0.2,
       metalness: 0.45
     });
 
-    // Architectural futuristic "S" shape
+    // Architectural futuristic "S"
     const sShape = new THREE.Shape();
     sShape.moveTo(-0.78, -0.78);
     sShape.lineTo(-0.56, -1.2);
@@ -179,7 +382,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const sMesh = new THREE.Mesh(sGeo, [chromeMat, bevelSideMat]);
     sMesh.position.set(-1.02, 0, 0);
 
-    // Architectural futuristic "A" shape with crisp inner triangular void
+    // Architectural futuristic "A"
     const aShape = new THREE.Shape();
     aShape.moveTo(-0.86, -1.2);
     aShape.lineTo(-0.46, -1.2);
@@ -203,11 +406,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const aMesh = new THREE.Mesh(aGeo, [chromeMat, bevelSideMat]);
     aMesh.position.set(1.02, 0, 0);
 
-    // Glowing Crimson Red crossbar inlay inside "A"
     const aCrossbar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 0.54), crimsonAccentMat);
     aCrossbar.position.set(1.02, -0.26, 0.02);
 
-    // Subtle crimson base horizon bar linking SA
     const underBar = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.045, 0.12), crimsonAccentMat);
     underBar.position.set(0, -1.46, 0.12);
 
@@ -217,7 +418,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       group,
       sMesh,
       aMesh,
-      aCrossbar,
+      crimsonAccentMat,
       dispose() {
         sGeo.dispose();
         aGeo.dispose();
@@ -249,6 +450,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
         const gpu = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
         isSoftwareGl = /SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(gpu);
       }
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     } catch {
       loaderEl.classList.add('is-no-webgl');
       return null;
@@ -284,19 +486,19 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.82;
+    scene.environmentIntensity = 0.86;
 
     const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 80);
     camera.position.set(0, 0.4, 8.6);
 
     // 3-Point Studio + Crimson Rim Lighting
-    const hemi = new THREE.HemisphereLight(0xf5f7fa, 0x17191e, 0.58);
-    const keyLight = new THREE.DirectionalLight(0xfff4ef, 2.2);
+    const hemi = new THREE.HemisphereLight(0xf5f7fa, 0x17191e, 0.6);
+    const keyLight = new THREE.DirectionalLight(0xfff4ef, 2.25);
     keyLight.position.set(6, 9, 10);
-    const steelRim = new THREE.DirectionalLight(0x9fb0c7, 1.1);
+    const steelRim = new THREE.DirectionalLight(0x9fb0c7, 1.15);
     steelRim.position.set(-8, 4, -6);
-    const crimsonLight = new THREE.PointLight(0xdc263b, 6.5, 22, 1.5);
-    crimsonLight.position.set(0, -0.5, -2.5);
+    const crimsonLight = new THREE.PointLight(0xdc263b, 6.8, 22, 1.5);
+    crimsonLight.position.set(0, -0.4, -2.2);
     scene.add(hemi, keyLight, steelRim, crimsonLight);
 
     // 1. Metallic SA Initials
@@ -304,34 +506,62 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     saRig.group.position.set(0, 0.85, 0);
     scene.add(saRig.group);
 
-    // 2. Scene 2 Academic Technology Environment (Architectural floor grid + orbiting nodes)
+    // 2. 3D Circular Scanner Rings & Electric Pulse Arcs around SA
+    const hud3dGroup = new THREE.Group();
+    const hudOuterGeo = new THREE.TorusGeometry(2.65, 0.022, 12, 84);
+    const hudOuterMat = new THREE.MeshStandardMaterial({
+      color: 0x555b64,
+      emissive: 0x555b64,
+      emissiveIntensity: 0.35,
+      metalness: 0.8,
+      roughness: 0.3
+    });
+    const hudOuterRing = new THREE.Mesh(hudOuterGeo, hudOuterMat);
+
+    const hudArcGeo = new THREE.TorusGeometry(2.35, 0.032, 14, 48, Math.PI * 0.72);
+    const hudArcMat = new THREE.MeshStandardMaterial({
+      color: 0xdc263b,
+      emissive: 0xdc263b,
+      emissiveIntensity: 1.45,
+      roughness: 0.2
+    });
+    const hudArcA = new THREE.Mesh(hudArcGeo, hudArcMat);
+    const hudArcB = new THREE.Mesh(hudArcGeo, hudArcMat);
+    hudArcB.rotation.z = Math.PI;
+    hud3dGroup.add(hudOuterRing, hudArcA, hudArcB);
+    hud3dGroup.position.set(0, 0.85, -0.3);
+    scene.add(hud3dGroup);
+
+    // 3. Academic Grid & Orbiting Technical Octahedron Nodes
     const techEnvGroup = new THREE.Group();
     const floorGrid = new THREE.GridHelper(36, 36, 0xdc263b, 0x2b303a);
-    floorGrid.position.set(0, -2.6, -2);
+    floorGrid.position.set(0, -2.65, -2);
     if (Array.isArray(floorGrid.material)) {
       floorGrid.material.forEach((m) => {
         m.transparent = true;
-        m.opacity = 0.34;
+        m.opacity = 0.32;
       });
     } else {
       floorGrid.material.transparent = true;
-      floorGrid.material.opacity = 0.34;
+      floorGrid.material.opacity = 0.32;
     }
     techEnvGroup.add(floorGrid);
 
     const nodeMatWire = new THREE.MeshStandardMaterial({
       color: 0x555b64,
       emissive: 0x555b64,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.28,
       wireframe: true
     });
     const nodeMatCrimson = new THREE.MeshStandardMaterial({
       color: 0xdc263b,
       emissive: 0xdc263b,
-      emissiveIntensity: 0.9,
+      emissiveIntensity: 0.95,
       roughness: 0.25
     });
 
+    const nodeOuterGeo = new THREE.OctahedronGeometry(0.34, 0);
+    const nodeCoreGeo = new THREE.BoxGeometry(0.13, 0.13, 0.13);
     const techNodes = [];
     const nodeCoords = [
       [-4.6, 1.8, -3.2],
@@ -344,15 +574,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     nodeCoords.forEach((pos, idx) => {
       const holder = new THREE.Group();
       holder.position.set(pos[0], pos[1], pos[2]);
-      const outer = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), nodeMatWire);
-      const core = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), nodeMatCrimson);
-      holder.add(outer, core);
+      holder.add(new THREE.Mesh(nodeOuterGeo, nodeMatWire), new THREE.Mesh(nodeCoreGeo, nodeMatCrimson));
       techEnvGroup.add(holder);
       techNodes.push({ holder, baseY: pos[1], phase: idx * 1.1 });
     });
     scene.add(techEnvGroup);
 
-    // 3. Scene 6 3D Crimson Portal
+    // 4. Scene 6 3D Crimson Portal
     const portalGroup = new THREE.Group();
     portalGroup.position.set(0, 0.35, -7.2);
 
@@ -377,14 +605,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const portalOuterRingMat = new THREE.MeshStandardMaterial({
       color: 0x555b64,
       emissive: 0xf5f7fa,
-      emissiveIntensity: 0.22
+      emissiveIntensity: 0.24
     });
     const portalOuterRing = new THREE.Mesh(portalOuterRingGeo, portalOuterRingMat);
 
     portalGroup.add(portalFrame, portalGlow, portalOuterRing);
     scene.add(portalGroup);
 
-    // Subtle cosmic / digital dust starfield
+    // 5. Floating Arctic White & Crimson Technical Particles
     const STAR_COUNT = 160;
     const starGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(STAR_COUNT * 3);
@@ -413,7 +641,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     };
     window.addEventListener('resize', onResize);
 
-    // Camera targets per scene
     let camTargetZ = 8.6;
     let camTargetY = 0.4;
     let saTargetY = 0.85;
@@ -421,9 +648,28 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     let saTargetScale = 1.0;
 
     return {
+      isSoftwareGl,
+      afterDraw(cb) {
+        const gl = renderer.getContext();
+        if (typeof gl.fenceSync !== 'function') {
+          window.setTimeout(cb, 80);
+          return;
+        }
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            window.setTimeout(cb, 80);
+          }
+        };
+        window.setTimeout(poll, 5);
+      },
       update(dt, elapsedSec, sceneIdx, exiting, mx, my) {
         if (exiting || sceneIdx === 6) {
-          // Scene 6: Surge smoothly into & through the 3D Crimson Portal
           camTargetZ = -10.2;
           camTargetY = 0.35;
           saTargetY = 2.6;
@@ -445,40 +691,41 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
           saTargetZ = 0.1;
           saTargetScale = 1.0;
         } else if (sceneIdx === 2) {
-          camTargetZ = 9.4;
-          camTargetY = 0.25;
-          saTargetY = 1.75;
-          saTargetZ = -1.6;
+          camTargetZ = 9.2;
+          camTargetY = 0.35;
+          saTargetY = 1.78;
+          saTargetZ = -1.35;
           saTargetScale = 0.72;
         } else if (sceneIdx === 3) {
-          camTargetZ = 8.6;
-          camTargetY = 0.5;
-          saTargetY = 2.05;
-          saTargetZ = -2.2;
-          saTargetScale = 0.62;
+          camTargetZ = 9.0;
+          camTargetY = 0.3;
+          saTargetY = 1.92;
+          saTargetZ = -1.85;
+          saTargetScale = 0.65;
         } else if (sceneIdx === 4) {
-          camTargetZ = 9.6;
-          camTargetY = 0.45;
-          saTargetY = 2.55;
-          saTargetZ = -3.4;
-          saTargetScale = 0.56;
-        } else if (sceneIdx === 5) {
-          camTargetZ = 6.2;
+          camTargetZ = 10.4;
           camTargetY = 0.4;
-          saTargetY = 2.15;
-          saTargetZ = -2.8;
-          saTargetScale = 0.64;
+          saTargetY = 2.6;
+          saTargetZ = -3.8;
+          saTargetScale = 0.46;
+        } else if (sceneIdx === 5) {
+          camTargetZ = 9.2;
+          camTargetY = 0.4;
+          saTargetY = 2.5;
+          saTargetZ = -3.4;
+          saTargetScale = 0.52;
+          crimsonLight.intensity = THREE.MathUtils.damp(crimsonLight.intensity, 10.5, 4.0, dt);
         }
 
-        const camEase = exiting || sceneIdx === 6 ? 3.8 : 2.8;
+        const camEase = exiting || sceneIdx === 6 ? 3.8 : 2.9;
         camera.position.z = THREE.MathUtils.damp(camera.position.z, camTargetZ, camEase, dt);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, camTargetY - my * 0.45, 3.2, dt);
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, mx * 0.75, 3.2, dt);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, camTargetY - my * 0.42, 3.2, dt);
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, mx * 0.72, 3.2, dt);
         camera.lookAt(0, 0.35, -7.2);
 
         saRig.group.position.y = THREE.MathUtils.damp(
           saRig.group.position.y,
-          saTargetY + Math.sin(elapsedSec * 1.4) * 0.08,
+          saTargetY + Math.sin(elapsedSec * 1.4) * 0.07,
           3.4,
           dt
         );
@@ -492,6 +739,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
           dt
         );
         saRig.group.rotation.x = THREE.MathUtils.damp(saRig.group.rotation.x, -my * 0.14, 3.5, dt);
+
+        hud3dGroup.position.copy(saRig.group.position);
+        hud3dGroup.position.z -= 0.32;
+        hud3dGroup.scale.setScalar(sNow);
+        hudArcA.rotation.z = elapsedSec * 0.75;
+        hudArcB.rotation.z = Math.PI + elapsedSec * 0.75;
+        hudOuterRing.rotation.z = -elapsedSec * 0.32;
 
         portalGroup.rotation.z = elapsedSec * 0.28;
         portalOuterRing.rotation.z = -elapsedSec * 0.45;
@@ -509,6 +763,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       dispose() {
         window.removeEventListener('resize', onResize);
         saRig.dispose();
+        hudOuterGeo.dispose();
+        hudOuterMat.dispose();
+        hudArcGeo.dispose();
+        hudArcMat.dispose();
+        nodeOuterGeo.dispose();
+        nodeCoreGeo.dispose();
         floorGrid.geometry.dispose();
         nodeMatWire.dispose();
         nodeMatCrimson.dispose();
@@ -529,7 +789,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
   const scene3d = initThreeScene();
 
-  /* ===== SCENE PROGRESSION & KINETIC MINDSET HIGHLIGHT ===== */
+  /* ===== STAGE PROGRESSION & INTERACTIVE CONSTELLATION SYNC ===== */
   const applyScene = (sceneNumber) => {
     currentScene = sceneNumber;
     loaderEl.setAttribute('data-scene', String(sceneNumber));
@@ -538,21 +798,42 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       pip.classList.toggle('is-active', pipNum === sceneNumber);
       pip.setAttribute('aria-pressed', String(pipNum === sceneNumber));
     });
-    if (statusTextEl && SCENE_STATUS[sceneNumber]) {
-      statusTextEl.textContent = SCENE_STATUS[sceneNumber];
+    if (statusTextEl && STAGE_STATUS[sceneNumber]) {
+      statusTextEl.textContent = STAGE_STATUS[sceneNumber];
+    }
+
+    if (constellationEyebrowEl) {
+      constellationEyebrowEl.innerHTML =
+        sceneNumber === 5
+          ? 'Stage 05 &middot; Identity Synchronization'
+          : 'Stage 04 &middot; Professional Identity Scan';
+    }
+
+    if (sceneNumber === 5) {
+      unlockedCount = IDENTITIES.length;
+      selectIdentityNode(activeNodeIdx, true);
+    } else if (sceneNumber === 4 && !autoPlay) {
+      unlockedCount = IDENTITIES.length;
+      selectIdentityNode(activeNodeIdx, true);
     }
   };
 
-  let scene3Start = 0;
-  const updateMindsetStep = (now) => {
-    if (currentScene !== 3 || !mindsetWords.length) return;
-    if (!scene3Start) scene3Start = now;
-    const localMs = now - scene3Start;
-    const activeWordIdx = Math.min(3, Math.floor(localMs / 360));
-    mindsetWords.forEach((word, i) => {
-      word.classList.toggle('is-lit', i <= activeWordIdx);
-      word.classList.toggle('is-active', i === activeWordIdx);
-    });
+  let scene4Start = 0;
+  let lastAutoNodeStep = -1;
+  const updateConstellationProgress = (now) => {
+    if (currentScene !== 4) return;
+    if (!scene4Start) scene4Start = now;
+    const localMs = now - scene4Start;
+    const step = Math.min(IDENTITIES.length - 1, Math.floor(localMs / 375));
+    if (step !== lastAutoNodeStep) {
+      lastAutoNodeStep = step;
+      unlockedCount = Math.max(unlockedCount, step + 1);
+      if (!userPinnedNode) {
+        selectIdentityNode(step, true);
+      } else {
+        selectIdentityNode(activeNodeIdx, false);
+      }
+    }
   };
 
   const onPointerMove = (e) => {
@@ -599,17 +880,16 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     applyScene(6);
     targetProgress = 1;
     visualProgress = 1;
-    if (progressFill) {
-      progressFill.style.transform = 'scaleX(1)';
-    }
+    if (progressFill) progressFill.style.transform = 'scaleX(1)';
+    if (progressPctEl) progressPctEl.textContent = '100%';
+    if (readyPctEl) readyPctEl.textContent = '100%';
     try {
       window.sessionStorage.setItem('sa_kt_seen', '1');
     } catch {
       // Ignore storage errors
     }
 
-    // Brief portal surge before crossfading out
-    const portalDelay = reducedMotion ? 40 : 280;
+    const portalDelay = reducedMotion ? 40 : 680;
     window.setTimeout(() => {
       if (isDone) return;
       loaderEl.classList.add('is-exiting');
@@ -622,13 +902,23 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
         },
         { once: true }
       );
-      window.setTimeout(finishDone, reducedMotion ? 300 : 700);
+      window.setTimeout(finishDone, reducedMotion ? 300 : 720);
     }, portalDelay);
   };
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape') {
       triggerPortalExit();
+    } else if ((currentScene === 4 || currentScene === 5) && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      userPinnedNode = true;
+      unlockedCount = IDENTITIES.length;
+      selectIdentityNode((activeNodeIdx + 1) % IDENTITIES.length, true);
+    } else if ((currentScene === 4 || currentScene === 5) && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      userPinnedNode = true;
+      unlockedCount = IDENTITIES.length;
+      selectIdentityNode((activeNodeIdx - 1 + IDENTITIES.length) % IDENTITIES.length, true);
     }
   };
 
@@ -644,19 +934,15 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
   scenePips.forEach((pip) => {
     pip.addEventListener('click', () => {
       const target = Number.parseInt(pip.dataset.gotoScene || '1', 10);
-      autoPlay = false; // Allow user to read at their own pace once they manually click a scene
-      if (target === 3) {
-        scene3Start = performance.now();
-        mindsetWords.forEach((w, idx) => {
-          w.classList.add('is-lit');
-          w.classList.toggle('is-active', idx === 0);
-        });
+      autoPlay = false;
+      if (target === 4 || target === 5) {
+        unlockedCount = IDENTITIES.length;
+        selectIdentityNode(activeNodeIdx, true);
       }
       applyScene(target);
     });
   });
 
-  // Never block browser Back/Forward bfcache restores
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) {
       htmlEl.classList.add('kt-skip');
@@ -664,19 +950,36 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     }
   });
 
-  // Under reduced motion, show static Scene 4 summary briefly then fade cleanly (or Enter immediately)
+  // Under reduced motion, present the full identity constellation statically & cleanly
   if (reducedMotion) {
+    unlockedCount = IDENTITIES.length;
+    selectIdentityNode(0, false);
     applyScene(4);
     if (progressFill) progressFill.style.transform = 'scaleX(1)';
+    if (progressPctEl) progressPctEl.textContent = '100%';
     window.setTimeout(() => {
       if (!isExiting && !isDone) {
         triggerPortalExit();
       }
-    }, 1800);
+    }, 2000);
     return;
   }
 
+  selectIdentityNode(0, false);
+  applyScene(1);
+
   let lastNow = performance.now();
+  const scheduleNextFrame = () => {
+    if (isDone) return;
+    if (scene3d && scene3d.isSoftwareGl) {
+      scene3d.afterDraw(() => {
+        if (!isDone) tick(performance.now());
+      });
+    } else {
+      rafId = window.requestAnimationFrame(tick);
+    }
+  };
+
   const tick = (now) => {
     if (isDone) return;
 
@@ -686,8 +989,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const elapsedSec = elapsedMs * 0.001;
 
     visualProgress += (targetProgress - visualProgress) * 0.14;
+    const clampedProg = Math.min(1, Math.max(0.14, visualProgress));
+    const pctInt = Math.round(clampedProg * 100);
     if (progressFill) {
-      progressFill.style.transform = `scaleX(${Math.min(1, Math.max(0.14, visualProgress)).toFixed(4)})`;
+      progressFill.style.transform = `scaleX(${clampedProg.toFixed(4)})`;
+    }
+    if (progressPctEl && !isExiting) {
+      progressPctEl.textContent = `${pctInt}%`;
     }
 
     if (autoPlay && !isExiting) {
@@ -699,15 +1007,18 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       }
       if (desiredScene !== currentScene) {
         if (desiredScene === 6) {
-          if (targetProgress >= 0.99 || elapsedMs > 9600) {
+          if (targetProgress >= 0.99 || elapsedMs > 10200) {
             triggerPortalExit();
           }
         } else {
-          if (desiredScene === 3) scene3Start = now;
+          if (desiredScene === 4) {
+            scene4Start = now;
+            lastAutoNodeStep = -1;
+          }
           applyScene(desiredScene);
         }
       }
-      updateMindsetStep(now);
+      updateConstellationProgress(now);
     }
 
     if (finePointer && !isExiting) {
@@ -720,17 +1031,26 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       loaderEl.style.setProperty('--kt-my', myCurrent.toFixed(4));
       loaderEl.style.setProperty('--kt-cx', `${cxCurrent.toFixed(1)}px`);
       loaderEl.style.setProperty('--kt-cy', `${cyCurrent.toFixed(1)}px`);
+      loaderEl.style.setProperty('--kt-tilt-x', mxCurrent.toFixed(4));
+      loaderEl.style.setProperty('--kt-tilt-y', myCurrent.toFixed(4));
+    }
+
+    if ((currentScene === 4 || currentScene === 5) && window.innerWidth > 760) {
+      for (let i = 0; i < nodeButtons.length; i += 1) {
+        const phase = elapsedSec * 1.15 + i * 0.785;
+        const ox = Math.cos(phase) * 3.5;
+        const oy = Math.sin(phase) * 3.5;
+        nodeButtons[i].style.setProperty('--ox', `${ox.toFixed(2)}px`);
+        nodeButtons[i].style.setProperty('--oy', `${oy.toFixed(2)}px`);
+      }
     }
 
     if (scene3d) {
       scene3d.update(dt, elapsedSec, currentScene, isExiting, mxCurrent, myCurrent);
     }
 
-    if (!isDone) {
-      rafId = window.requestAnimationFrame(tick);
-    }
+    scheduleNextFrame();
   };
 
-  applyScene(1);
   rafId = window.requestAnimationFrame(tick);
 })();

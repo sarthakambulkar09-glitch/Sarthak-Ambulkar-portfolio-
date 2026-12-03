@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -37,11 +37,13 @@ interface ExperiencePanelProps {
 export const ExperiencePanel: React.FC<ExperiencePanelProps> = ({ items, onRefresh, onNotify, onPickMedia }) => {
   const [editing, setEditing] = useState<Partial<ExperienceItem> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
     setSaving(true);
+    setErr('');
     try {
       if (editing.id) {
         await apiRequest(`/api/admin/experience/${editing.id}`, { method: 'PUT', body: JSON.stringify(editing) });
@@ -52,6 +54,8 @@ export const ExperiencePanel: React.FC<ExperiencePanelProps> = ({ items, onRefre
       }
       await onRefresh();
       setEditing(null);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save experience entry.');
     } finally {
       setSaving(false);
     }
@@ -63,11 +67,28 @@ export const ExperiencePanel: React.FC<ExperiencePanelProps> = ({ items, onRefre
     const copy = [...items];
     const [rem] = copy.splice(idx, 1);
     copy.splice(target, 0, rem);
-    await apiRequest('/api/admin/experience/reorder', {
-      method: 'PUT',
-      body: JSON.stringify({ ids: copy.map((i) => i.id) })
-    });
-    await onRefresh();
+    setErr('');
+    try {
+      await apiRequest('/api/admin/experience/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({ ids: copy.map((i) => i.id) })
+      });
+      await onRefresh();
+      onNotify('Experience order updated.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to reorder experience entries.');
+    }
+  };
+
+  const remove = async (item: ExperienceItem) => {
+    setErr('');
+    try {
+      await apiRequest(`/api/admin/experience/${item.id}`, { method: 'DELETE' });
+      await onRefresh();
+      onNotify(`Deleted "${item.role}".`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to delete experience entry.');
+    }
   };
 
   return (
@@ -97,6 +118,8 @@ export const ExperiencePanel: React.FC<ExperiencePanelProps> = ({ items, onRefre
           <Plus className="w-4 h-4" /> Add Experience
         </button>
       </div>
+
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
 
       <div className="space-y-2.5">
         {items.map((item, idx) => (
@@ -132,12 +155,9 @@ export const ExperiencePanel: React.FC<ExperiencePanelProps> = ({ items, onRefre
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  await apiRequest(`/api/admin/experience/${item.id}`, { method: 'DELETE' });
-                  await onRefresh();
-                  onNotify(`Deleted "${item.role}".`);
-                }}
+                onClick={() => remove(item)}
                 className="cms-btn cms-btn-danger p-2"
+                title="Delete"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -285,11 +305,13 @@ interface AchievementsPanelProps {
 export const AchievementsPanel: React.FC<AchievementsPanelProps> = ({ items, onRefresh, onNotify, onPickMedia }) => {
   const [editing, setEditing] = useState<Partial<AchievementItem> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
     setSaving(true);
+    setErr('');
     try {
       if (editing.id) {
         await apiRequest(`/api/admin/achievements/${editing.id}`, { method: 'PUT', body: JSON.stringify(editing) });
@@ -300,8 +322,40 @@ export const AchievementsPanel: React.FC<AchievementsPanelProps> = ({ items, onR
       }
       await onRefresh();
       setEditing(null);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save achievement.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const move = async (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= items.length) return;
+    const copy = [...items];
+    const [rem] = copy.splice(idx, 1);
+    copy.splice(target, 0, rem);
+    setErr('');
+    try {
+      await apiRequest('/api/admin/achievements/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({ ids: copy.map((i) => i.id) })
+      });
+      await onRefresh();
+      onNotify('Achievements order updated.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to reorder achievements.');
+    }
+  };
+
+  const remove = async (item: AchievementItem) => {
+    setErr('');
+    try {
+      await apiRequest(`/api/admin/achievements/${item.id}`, { method: 'DELETE' });
+      await onRefresh();
+      onNotify(`Deleted achievement "${item.title}".`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to delete achievement.');
     }
   };
 
@@ -333,8 +387,10 @@ export const AchievementsPanel: React.FC<AchievementsPanelProps> = ({ items, onR
         </button>
       </div>
 
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
+
       <div className="space-y-2.5">
-        {items.map((item) => (
+        {items.map((item, idx) => (
           <div key={item.id} className="cms-card p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -351,17 +407,20 @@ export const AchievementsPanel: React.FC<AchievementsPanelProps> = ({ items, onR
               <p className="text-xs text-[#CBD2DC] mt-1 line-clamp-1">{item.description}</p>
             </div>
             <div className="flex gap-1.5">
+              <button type="button" disabled={idx === 0} onClick={() => move(idx, -1)} className="cms-btn cms-btn-secondary p-2" title="Move Up">
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" disabled={idx === items.length - 1} onClick={() => move(idx, 1)} className="cms-btn cms-btn-secondary p-2" title="Move Down">
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
               <button type="button" onClick={() => setEditing({ ...item })} className="cms-btn cms-btn-primary">
                 <Edit3 className="w-3.5 h-3.5" /> Edit
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  await apiRequest(`/api/admin/achievements/${item.id}`, { method: 'DELETE' });
-                  await onRefresh();
-                  onNotify(`Deleted achievement "${item.title}".`);
-                }}
+                onClick={() => remove(item)}
                 className="cms-btn cms-btn-danger p-2"
+                title="Delete"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -510,11 +569,13 @@ export const CertificationsPanel: React.FC<CertificationsPanelProps> = ({
 }) => {
   const [editing, setEditing] = useState<Partial<CertificationItem> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
     setSaving(true);
+    setErr('');
     try {
       if (editing.id) {
         await apiRequest(`/api/admin/certifications/${editing.id}`, { method: 'PUT', body: JSON.stringify(editing) });
@@ -525,8 +586,40 @@ export const CertificationsPanel: React.FC<CertificationsPanelProps> = ({
       }
       await onRefresh();
       setEditing(null);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save certification.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const move = async (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= items.length) return;
+    const copy = [...items];
+    const [rem] = copy.splice(idx, 1);
+    copy.splice(target, 0, rem);
+    setErr('');
+    try {
+      await apiRequest('/api/admin/certifications/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({ ids: copy.map((i) => i.id) })
+      });
+      await onRefresh();
+      onNotify('Certifications order updated.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to reorder certifications.');
+    }
+  };
+
+  const remove = async (cert: CertificationItem) => {
+    setErr('');
+    try {
+      await apiRequest(`/api/admin/certifications/${cert.id}`, { method: 'DELETE' });
+      await onRefresh();
+      onNotify(`Deleted certification "${cert.name}".`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to delete certification.');
     }
   };
 
@@ -559,8 +652,10 @@ export const CertificationsPanel: React.FC<CertificationsPanelProps> = ({
         </button>
       </div>
 
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
+
       <div className="space-y-2.5">
-        {items.map((cert) => (
+        {items.map((cert, idx) => (
           <div key={cert.id} className="cms-card p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -581,17 +676,20 @@ export const CertificationsPanel: React.FC<CertificationsPanelProps> = ({
                   <FileText className="w-3.5 h-3.5" /> View File
                 </a>
               )}
+              <button type="button" disabled={idx === 0} onClick={() => move(idx, -1)} className="cms-btn cms-btn-secondary p-2" title="Move Up">
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" disabled={idx === items.length - 1} onClick={() => move(idx, 1)} className="cms-btn cms-btn-secondary p-2" title="Move Down">
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
               <button type="button" onClick={() => setEditing({ ...cert })} className="cms-btn cms-btn-primary">
                 <Edit3 className="w-3.5 h-3.5" /> Edit
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  await apiRequest(`/api/admin/certifications/${cert.id}`, { method: 'DELETE' });
-                  await onRefresh();
-                  onNotify(`Deleted certification "${cert.name}".`);
-                }}
+                onClick={() => remove(cert)}
                 className="cms-btn cms-btn-danger p-2"
+                title="Delete"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -722,11 +820,13 @@ interface EducationPanelProps {
 export const EducationPanel: React.FC<EducationPanelProps> = ({ items, onRefresh, onNotify, onPickMedia }) => {
   const [editing, setEditing] = useState<Partial<EducationItem> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
     setSaving(true);
+    setErr('');
     try {
       if (editing.id) {
         await apiRequest(`/api/admin/education/${editing.id}`, { method: 'PUT', body: JSON.stringify(editing) });
@@ -737,8 +837,40 @@ export const EducationPanel: React.FC<EducationPanelProps> = ({ items, onRefresh
       }
       await onRefresh();
       setEditing(null);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to save education record.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const move = async (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= items.length) return;
+    const copy = [...items];
+    const [rem] = copy.splice(idx, 1);
+    copy.splice(target, 0, rem);
+    setErr('');
+    try {
+      await apiRequest('/api/admin/education/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({ ids: copy.map((i) => i.id) })
+      });
+      await onRefresh();
+      onNotify('Education order updated.');
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to reorder education records.');
+    }
+  };
+
+  const remove = async (ed: EducationItem) => {
+    setErr('');
+    try {
+      await apiRequest(`/api/admin/education/${ed.id}`, { method: 'DELETE' });
+      await onRefresh();
+      onNotify(`Deleted education record "${ed.institution}".`);
+    } catch (e2) {
+      setErr(e2 instanceof ApiError ? e2.message : 'Unable to delete education record.');
     }
   };
 
@@ -770,8 +902,10 @@ export const EducationPanel: React.FC<EducationPanelProps> = ({ items, onRefresh
         </button>
       </div>
 
+      {err && <div className="rounded border border-[#DC263B]/50 bg-[#DC263B]/10 p-3 text-xs text-[#FFB3BB]">{err}</div>}
+
       <div className="space-y-2.5">
-        {items.map((ed) => (
+        {items.map((ed, idx) => (
           <div key={ed.id} className="cms-card p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -787,17 +921,20 @@ export const EducationPanel: React.FC<EducationPanelProps> = ({ items, onRefresh
               <p className="text-xs text-[#CBD2DC] mt-1 line-clamp-1">{ed.description}</p>
             </div>
             <div className="flex gap-1.5">
+              <button type="button" disabled={idx === 0} onClick={() => move(idx, -1)} className="cms-btn cms-btn-secondary p-2" title="Move Up">
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" disabled={idx === items.length - 1} onClick={() => move(idx, 1)} className="cms-btn cms-btn-secondary p-2" title="Move Down">
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
               <button type="button" onClick={() => setEditing({ ...ed })} className="cms-btn cms-btn-primary">
                 <Edit3 className="w-3.5 h-3.5" /> Edit
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  await apiRequest(`/api/admin/education/${ed.id}`, { method: 'DELETE' });
-                  await onRefresh();
-                  onNotify(`Deleted education record "${ed.institution}".`);
-                }}
+                onClick={() => remove(ed)}
                 className="cms-btn cms-btn-danger p-2"
+                title="Delete"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -938,6 +1075,10 @@ export const ContactPanel: React.FC<ContactPanelProps> = ({
   const [err, setErr] = useState('');
   const [newSocial, setNewSocial] = useState({ platform: '', label: '', url: '', icon_name: 'link' });
 
+  useEffect(() => {
+    setForm({ ...contact });
+  }, [contact]);
+
   const saveContact = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -1063,11 +1204,16 @@ export const ContactPanel: React.FC<ContactPanelProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      await apiRequest(`/api/admin/social-links/${soc.id}`, {
-                        method: 'PUT',
-                        body: JSON.stringify({ ...soc, isVisible: !soc.isVisible })
-                      });
-                      await onRefresh();
+                      setErr('');
+                      try {
+                        await apiRequest(`/api/admin/social-links/${soc.id}`, {
+                          method: 'PUT',
+                          body: JSON.stringify({ ...soc, isVisible: !soc.isVisible })
+                        });
+                        await onRefresh();
+                      } catch (e2) {
+                        setErr(e2 instanceof ApiError ? e2.message : 'Unable to update social link.');
+                      }
                     }}
                     className="cms-btn cms-btn-secondary text-xs"
                   >
@@ -1076,9 +1222,14 @@ export const ContactPanel: React.FC<ContactPanelProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      await apiRequest(`/api/admin/social-links/${soc.id}`, { method: 'DELETE' });
-                      await onRefresh();
-                      onNotify(`Removed ${soc.platform}.`);
+                      setErr('');
+                      try {
+                        await apiRequest(`/api/admin/social-links/${soc.id}`, { method: 'DELETE' });
+                        await onRefresh();
+                        onNotify(`Removed ${soc.platform}.`);
+                      } catch (e2) {
+                        setErr(e2 instanceof ApiError ? e2.message : 'Unable to delete social link.');
+                      }
                     }}
                     className="cms-btn cms-btn-danger p-2"
                   >

@@ -294,3 +294,79 @@ export function sanitizeFolder(folder: unknown): string {
   const clean = sanitizeSlug(folder, 'general');
   return clean.slice(0, 40) || 'general';
 }
+
+export function extractImageDimensions(ext: string, buffer: Buffer): { width: number; height: number } {
+  const lower = ext.toLowerCase();
+  try {
+    if (lower === '.png' && buffer.length >= 24) {
+      return {
+        width: buffer.readUInt32BE(16),
+        height: buffer.readUInt32BE(20)
+      };
+    }
+    if ((lower === '.jpg' || lower === '.jpeg') && buffer.length >= 4) {
+      let offset = 2;
+      while (offset + 9 < buffer.length) {
+        if (buffer[offset] !== 0xff) {
+          offset += 1;
+          continue;
+        }
+        const marker = buffer[offset + 1];
+        if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+          offset += 2;
+          continue;
+        }
+        const segLen = buffer.readUInt16BE(offset + 2);
+        if (segLen < 2) break;
+        const isSof =
+          (marker >= 0xc0 && marker <= 0xc3) ||
+          (marker >= 0xc5 && marker <= 0xc7) ||
+          (marker >= 0xc9 && marker <= 0xcb) ||
+          (marker >= 0xcd && marker <= 0xcf);
+        if (isSof && offset + 9 < buffer.length) {
+          return {
+            height: buffer.readUInt16BE(offset + 5),
+            width: buffer.readUInt16BE(offset + 7)
+          };
+        }
+        offset += 2 + segLen;
+      }
+    }
+    if (lower === '.webp' && buffer.length >= 30) {
+      const chunk = buffer.slice(12, 16).toString('ascii');
+      if (chunk === 'VP8 ' && buffer.length >= 30) {
+        return {
+          width: buffer.readUInt16LE(26) & 0x3fff,
+          height: buffer.readUInt16LE(28) & 0x3fff
+        };
+      }
+      if (chunk === 'VP8L' && buffer.length >= 25) {
+        const b0 = buffer[21];
+        const b1 = buffer.readUInt16LE(22);
+        const b2 = buffer[24];
+        const bits = b0 | (b1 << 8) | (b2 << 24);
+        return {
+          width: (bits & 0x3fff) + 1,
+          height: ((bits >> 14) & 0x3fff) + 1
+        };
+      }
+      if (chunk === 'VP8X' && buffer.length >= 30) {
+        const w = (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16)) + 1;
+        const h = (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16)) + 1;
+        return { width: w, height: h };
+      }
+    }
+    if (lower === '.svg') {
+      const head = buffer.slice(0, 2048).toString('utf8');
+      const vb = head.match(/viewBox\s*=\s*["']\s*[-+]?[\d.]+\s+[-+]?[\d.]+\s+([\d.]+)\s+([\d.]+)/i);
+      const wm = head.match(/\bwidth\s*=\s*["']\s*([\d.]+)/i);
+      const hm = head.match(/\bheight\s*=\s*["']\s*([\d.]+)/i);
+      const width = Math.round(Number(wm?.[1] || vb?.[1] || 0));
+      const height = Math.round(Number(hm?.[1] || vb?.[2] || 0));
+      return { width: Number.isFinite(width) ? width : 0, height: Number.isFinite(height) ? height : 0 };
+    }
+  } catch {
+    // ignore malformed dimension metadata
+  }
+  return { width: 0, height: 0 };
+}

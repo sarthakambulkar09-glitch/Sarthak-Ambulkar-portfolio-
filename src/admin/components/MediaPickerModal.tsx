@@ -13,6 +13,19 @@ interface MediaPickerModalProps {
   onUploaded: () => Promise<void>;
 }
 
+const FOLDER_LABELS: Record<string, string> = {
+  all: 'All Folders',
+  profile: 'Profile Images',
+  projects: 'Project Images',
+  screenshots: 'Project Screenshots',
+  skills: 'Skill Icons',
+  certifications: 'Certificates',
+  journey: 'Journey Images',
+  achievements: 'Achievement Images',
+  fonts: 'Custom Fonts',
+  general: 'Other Media'
+};
+
 export const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
   open,
   mediaFiles,
@@ -29,7 +42,18 @@ export const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const folders = useMemo(() => {
-    const set = new Set(['all', 'profile', 'projects', 'skills', 'certifications', 'fonts', 'general']);
+    const set = new Set([
+      'all',
+      'profile',
+      'projects',
+      'screenshots',
+      'skills',
+      'certifications',
+      'journey',
+      'achievements',
+      'fonts',
+      'general'
+    ]);
     mediaFiles.forEach((m) => set.add(m.folder || 'general'));
     return [...set];
   }, [mediaFiles]);
@@ -78,7 +102,9 @@ export const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
         <header className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <div>
             <h3 className="font-display text-lg uppercase tracking-wide">Media Library Picker</h3>
-            <p className="text-xs text-[#9AA2AE]">Select an existing portfolio asset or upload a new file directly.</p>
+            <p className="text-xs text-[#9AA2AE]">
+              Select an existing portfolio asset or upload directly into <span className="text-[#F5F7FA]">{FOLDER_LABELS[defaultFolder] || defaultFolder}</span>.
+            </p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 text-[#9AA2AE] hover:text-white rounded">
             <X className="w-5 h-5" />
@@ -98,13 +124,13 @@ export const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
           </div>
 
           <select
-            className="cms-select w-auto min-w-[140px]"
+            className="cms-select w-auto min-w-[170px]"
             value={folderFilter}
             onChange={(e) => setFolderFilter(e.target.value)}
           >
             {folders.map((f) => (
               <option key={f} value={f}>
-                Folder: {f}
+                {FOLDER_LABELS[f] || f}
               </option>
             ))}
           </select>
@@ -167,7 +193,7 @@ export const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
                     </div>
                     <p className="text-xs font-semibold text-[#F5F7FA] truncate">{item.original_name}</p>
                     <div className="flex items-center justify-between text-[11px] text-[#9AA2AE] mt-1">
-                      <span>{item.folder}</span>
+                      <span>{item.width && item.height ? `${item.width}×${item.height}` : item.folder}</span>
                       <span className="tabular-nums">{formatBytes(item.size_bytes)}</span>
                     </div>
                     <div className="mt-1.5 hidden group-hover:flex items-center gap-1 text-[11px] text-[#DC263B] font-semibold">

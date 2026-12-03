@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -10,7 +10,7 @@ import {
   Upload,
   UserPlus
 } from 'lucide-react';
-import { apiRequest, ApiError, formatDateTime } from '../api';
+import { apiRequest, ApiError, formatDateTime, getSessionToken } from '../api';
 import type { AdminAccessConfig, AdminUser, AuditLogItem } from '../types';
 
 interface SecuritySettingsPanelProps {
@@ -53,6 +53,17 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'editor' });
   const [createdUserKey, setCreatedUserKey] = useState('');
   const [logSearch, setLogSearch] = useState('');
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+
+  useEffect(() => {
+    setAccessForm({
+      saHoldDurationMs: accessConfig.saHoldDurationMs || 5000,
+      keyboardShortcutEnabled: accessConfig.keyboardShortcutEnabled !== false,
+      keyboardShortcut: accessConfig.keyboardShortcut || 'Ctrl+Shift+A',
+      directUrlPath: accessConfig.directUrlPath || '/admin',
+      sessionTimeoutHours: accessConfig.sessionTimeoutHours || 24
+    });
+  }, [accessConfig]);
 
   const filteredLogs = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
@@ -81,6 +92,47 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
     }
   };
 
+  const handleDownloadBackup = async () => {
+    setErr('');
+    setDownloadingBackup(true);
+    try {
+      const headers = new Headers();
+      const token = getSessionToken();
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      const res = await fetch('/api/admin/backup', {
+        method: 'GET',
+        headers,
+        credentials: 'include'
+      });
+      if (!res.ok) {
+        let msg = `Backup download failed (${res.status}).`;
+        try {
+          const payload = (await res.json()) as { error?: string };
+          if (payload?.error) msg = payload.error;
+        } catch {
+          // ignore non-json error response
+        }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `sarthak-portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      onNotify('Downloaded full JSON backup.');
+    } catch (e2) {
+      setErr(e2 instanceof Error ? e2.message : 'Unable to download JSON backup.');
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
   const handleRestoreBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -96,6 +148,8 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
       onNotify('Full JSON backup restored & published.');
     } catch (e2) {
       setErr(e2 instanceof ApiError ? e2.message : 'Invalid backup file.');
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -152,11 +206,16 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await apiRequest<{ ok: boolean; recoveryKey: string }>('/api/admin/account/recovery-key', {
-                    method: 'POST'
-                  });
-                  setRotatedKey(res.recoveryKey);
-                  onNotify('New recovery key generated.');
+                  setErr('');
+                  try {
+                    const res = await apiRequest<{ ok: boolean; recoveryKey: string }>('/api/admin/account/recovery-key', {
+                      method: 'POST'
+                    });
+                    setRotatedKey(res.recoveryKey);
+                    onNotify('New recovery key generated.');
+                  } catch (e2) {
+                    setErr(e2 instanceof ApiError ? e2.message : 'Unable to rotate recovery key.');
+                  }
                 }}
                 className="cms-btn cms-btn-secondary"
               >
@@ -235,12 +294,17 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    const res = await apiRequest<{ ok: boolean; secret: string; otpauthUri: string }>(
-                      '/api/admin/account/2fa/setup',
-                      { method: 'POST' }
-                    );
-                    setTotpSecret(res.secret);
-                    setOtpAuthUri(res.otpauthUri);
+                    setErr('');
+                    try {
+                      const res = await apiRequest<{ ok: boolean; secret: string; otpauthUri: string }>(
+                        '/api/admin/account/2fa/setup',
+                        { method: 'POST' }
+                      );
+                      setTotpSecret(res.secret);
+                      setOtpAuthUri(res.otpauthUri);
+                    } catch (e2) {
+                      setErr(e2 instanceof ApiError ? e2.message : 'Unable to initialize 2FA setup.');
+                    }
                   }}
                   className="cms-btn cms-btn-primary"
                 >
@@ -298,12 +362,17 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await apiRequest('/api/admin/settings/admin_access', {
-              method: 'PUT',
-              body: JSON.stringify(accessForm)
-            });
-            await onRefresh();
-            onNotify('Admin access & session settings updated.');
+            setErr('');
+            try {
+              await apiRequest('/api/admin/settings/admin_access', {
+                method: 'PUT',
+                body: JSON.stringify(accessForm)
+              });
+              await onRefresh();
+              onNotify('Admin access & session settings updated.');
+            } catch (e2) {
+              setErr(e2 instanceof ApiError ? e2.message : 'Unable to save access settings.');
+            }
           }}
           className="cms-card p-5 space-y-4"
         >
@@ -370,9 +439,15 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
           {currentUser.role === 'super_admin' ? (
             <>
               <div className="flex flex-wrap gap-2.5">
-                <a href="/api/admin/backup" className="cms-btn cms-btn-secondary">
-                  <Download className="w-4 h-4" /> Download JSON Backup
-                </a>
+                <button
+                  type="button"
+                  disabled={downloadingBackup}
+                  onClick={handleDownloadBackup}
+                  className="cms-btn cms-btn-secondary"
+                >
+                  <Download className="w-4 h-4" />
+                  {downloadingBackup ? 'Exporting...' : 'Download JSON Backup'}
+                </button>
                 <label className="cms-btn cms-btn-secondary">
                   <Upload className="w-4 h-4" /> Restore JSON Backup
                   <input type="file" accept="application/json,.json" className="hidden" onChange={handleRestoreBackup} />

@@ -254,6 +254,16 @@ ol {
   letter-spacing: 0.01em;
 }
 
+.nav-profile-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--red);
+  box-shadow: 0 0 8px var(--red-glow);
+  flex-shrink: 0;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -703,6 +713,10 @@ ol {
   text-align: center;
   color: var(--white);
   background: radial-gradient(circle at 60% 40%, #8c0d12 0%, #151515 70%);
+}
+
+.hero-frame.is-broken .hero-frame__img {
+  display: none;
 }
 
 .hero-frame.is-broken .hero-frame__fallback {
@@ -1542,6 +1556,48 @@ ol {
   transform: rotate(8deg) scale(1.06);
 }
 
+.skill-icon-ring__img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+  display: block;
+  transition: transform 0.22s var(--ease-out), filter 0.22s ease;
+}
+
+.skill-category:hover .skill-icon-ring__img {
+  transform: scale(1.06);
+}
+
+main#main-content > section#skills > .container > .skills-grid > article:nth-of-type(1) > .skill-category__header > .skill-icon-ring > svg:nth-of-type(1) {
+  transition: transform 0.22s var(--ease-out), filter 0.22s ease;
+}
+
+main#main-content > section#skills > .container > .skills-grid > article:nth-of-type(1):hover > .skill-category__header > .skill-icon-ring > svg:nth-of-type(1) {
+  will-change: transform, filter;
+  animation: skillElectricPulse 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes skillElectricPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 2px rgba(245, 247, 250, 0.45)) drop-shadow(0 0 6px rgba(220, 38, 59, 0.55));
+  }
+  28% {
+    transform: scale(1.09);
+    filter: drop-shadow(0 0 4px rgba(245, 247, 250, 0.9)) drop-shadow(0 0 11px rgba(237, 23, 31, 0.95)) drop-shadow(0 0 18px rgba(220, 38, 59, 0.65));
+  }
+  42% {
+    transform: scale(1.03);
+    filter: drop-shadow(0 0 2px rgba(245, 247, 250, 0.55)) drop-shadow(0 0 7px rgba(220, 38, 59, 0.6));
+  }
+  58% {
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 5px rgba(245, 247, 250, 0.95)) drop-shadow(0 0 13px rgba(237, 23, 31, 1)) drop-shadow(0 0 20px rgba(220, 38, 59, 0.72));
+  }
+}
+
 .skill-category__title {
   font-family: var(--font-display);
   font-size: 1.32rem;
@@ -1596,6 +1652,12 @@ ol {
 .skill-item__icon {
   color: var(--red);
   flex-shrink: 0;
+}
+
+img.skill-item__icon {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .skill-level {
@@ -2447,12 +2509,27 @@ textarea.form-control {
 /* ==========================================================================
    CMS INTEGRATION: SA 5-SECOND HOLD RING, LANGUAGE SWITCHER & SHOWCASE
    ========================================================================== */
+.brand-mark#saHoldTrigger {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
 .brand-stamp-wrap {
   position: relative;
   display: inline-grid;
   place-items: center;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.brand-stamp-wrap .brand-stamp {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  touch-action: none;
 }
 
 .sa-hold-ring {
@@ -2485,9 +2562,9 @@ textarea.form-control {
   opacity: 1;
 }
 
-.brand-mark.is-holding .sa-hold-ring__fill {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--sa-hold-ms, 5000ms) linear;
+.brand-mark.is-holding .brand-stamp {
+  box-shadow: 0 0 12px rgba(220, 38, 59, 0.65);
+  transform: rotate(0deg) scale(1.03);
 }
 
 .brand-mark.is-hold-complete .brand-stamp {
@@ -2582,6 +2659,85 @@ textarea.form-control {
 .cms-cred-card__desc {
   font-size: 0.9rem;
   color: var(--dark-grey);
+}
+
+.cms-cred-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 42px;
+  margin-top: 34px;
+}
+
+.cms-cred-group {
+  scroll-margin-top: 90px;
+}
+
+.cms-cred-group__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(21, 21, 21, 0.12);
+}
+
+.cms-cred-group__title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--charcoal);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.cms-cred-group__desc {
+  font-size: 0.9rem;
+  color: var(--muted);
+  max-width: 720px;
+}
+
+.cms-cred-group__empty {
+  margin-top: 16px;
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.cms-cred-card__media {
+  width: 100%;
+  height: 150px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(21, 21, 21, 0.1);
+  margin-bottom: 6px;
+  background: var(--charcoal);
+}
+
+.cms-cred-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cms-cred-list {
+  margin: 4px 0 2px;
+  padding-left: 18px;
+  font-size: 0.84rem;
+  color: var(--dark-grey);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cms-cred-card__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+  flex-wrap: wrap;
+}
+
+.cms-cred-btn {
+  padding: 6px 12px;
+  font-size: 0.78rem;
 }
 
 .project-modal-gallery {

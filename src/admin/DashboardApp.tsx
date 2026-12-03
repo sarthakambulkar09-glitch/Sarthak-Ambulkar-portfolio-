@@ -4,6 +4,7 @@ import {
   Briefcase,
   CheckCircle2,
   ExternalLink,
+  Eye,
   FolderGit2,
   Globe,
   GraduationCap,
@@ -17,6 +18,7 @@ import {
   Mail,
   Menu,
   Palette,
+  Rocket,
   Settings,
   Sparkles,
   Trophy,
@@ -44,7 +46,9 @@ import {
   ThemePanel,
   TypographyPanel
 } from './components/DesignAndSystemManagers';
+import { LivePreviewModal } from './components/LivePreviewModal';
 import { MediaPickerModal } from './components/MediaPickerModal';
+import { DeployPanel } from './components/DeployPanel';
 import { OverviewPanel, PagesPanel, RevisionsPanel } from './components/OverviewAndPages';
 import { SecuritySettingsPanel } from './components/SecuritySettingsPanel';
 import type {
@@ -81,6 +85,7 @@ const SIDEBAR_ITEMS: NavEntry[] = [
   { id: 'animations', label: 'Animation Controls', icon: Sparkles },
   { id: 'seo', label: 'SEO Settings', icon: Globe },
   { id: 'revisions', label: 'Revision History', icon: History },
+  { id: 'deploy', label: 'Deploy', icon: Rocket },
   { id: 'settings', label: 'Admin Settings', icon: Settings }
 ];
 
@@ -112,6 +117,15 @@ export const DashboardApp: React.FC = () => {
     folder: string;
     onSelect: (url: string) => void;
   }>({ open: false, folder: 'general', onSelect: () => {} });
+
+  const [previewState, setPreviewState] = useState<{ open: boolean; hash: string }>({
+    open: false,
+    hash: '#home'
+  });
+
+  const openLivePreview = useCallback((hash = '#home') => {
+    setPreviewState({ open: true, hash });
+  }, []);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -325,10 +339,10 @@ export const DashboardApp: React.FC = () => {
               <ExternalLink className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Live Site</span>
             </a>
-            <a href="/?cmsPreview=1" target="_blank" rel="noopener noreferrer" className="cms-btn cms-btn-secondary">
-              <ExternalLink className="w-3.5 h-3.5 text-[#DC263B]" />
-              <span className="hidden sm:inline">Preview Draft</span>
-            </a>
+            <button type="button" onClick={() => openLivePreview('#home')} className="cms-btn cms-btn-secondary">
+              <Eye className="w-3.5 h-3.5 text-[#DC263B]" />
+              <span className="hidden sm:inline">Live Preview</span>
+            </button>
             <button type="button" onClick={() => setPublishOpen(true)} className="cms-btn cms-btn-primary">
               <UploadCloud className="w-3.5 h-3.5" />
               Publish Changes
@@ -344,8 +358,16 @@ export const DashboardApp: React.FC = () => {
               {section === 'overview' && (
                 <OverviewPanel
                   overview={overview}
+                  pages={state.pages}
+                  experience={state.experience}
+                  achievements={state.achievements}
+                  certifications={state.certifications}
+                  education={state.education}
                   onNavigate={setSection}
                   onOpenPublish={() => setPublishOpen(true)}
+                  onOpenPreview={openLivePreview}
+                  onRefresh={loadWorkspace}
+                  onNotify={notify}
                 />
               )}
               {section === 'about' && (
@@ -354,6 +376,7 @@ export const DashboardApp: React.FC = () => {
                   onRefresh={loadWorkspace}
                   onNotify={notify}
                   onPickMedia={openMediaPicker}
+                  onOpenPreview={openLivePreview}
                 />
               )}
               {section === 'projects' && (
@@ -362,15 +385,20 @@ export const DashboardApp: React.FC = () => {
                   onRefresh={loadWorkspace}
                   onNotify={notify}
                   onPickMedia={openMediaPicker}
+                  onOpenPreview={openLivePreview}
                 />
               )}
               {section === 'skills' && (
                 <SkillsPanel
                   categories={state.skillCategories}
                   skills={state.skills}
+                  projects={state.projects}
+                  milestones={state.milestones}
+                  animations={state.settings.animations}
                   onRefresh={loadWorkspace}
                   onNotify={notify}
                   onPickMedia={openMediaPicker}
+                  onOpenPreview={openLivePreview}
                 />
               )}
               {section === 'journey' && (
@@ -379,6 +407,7 @@ export const DashboardApp: React.FC = () => {
                   onRefresh={loadWorkspace}
                   onNotify={notify}
                   onPickMedia={openMediaPicker}
+                  onOpenPreview={openLivePreview}
                 />
               )}
               {section === 'experience' && (
@@ -443,7 +472,12 @@ export const DashboardApp: React.FC = () => {
                 />
               )}
               {section === 'media' && (
-                <MediaPanel mediaFiles={state.mediaFiles} onRefresh={loadWorkspace} onNotify={notify} />
+                <MediaPanel
+                  mediaFiles={state.mediaFiles}
+                  mediaUsage={state.mediaUsage}
+                  onRefresh={loadWorkspace}
+                  onNotify={notify}
+                />
               )}
               {section === 'pages' && (
                 <PagesPanel
@@ -483,6 +517,15 @@ export const DashboardApp: React.FC = () => {
                   onRefresh={loadWorkspace}
                   onNotify={notify}
                   onOpenPublish={() => setPublishOpen(true)}
+                  onOpenPreview={openLivePreview}
+                />
+              )}
+              {section === 'deploy' && (
+                <DeployPanel
+                  overview={overview}
+                  state={state}
+                  onRefresh={loadWorkspace}
+                  onNotify={notify}
                 />
               )}
               {section === 'settings' && (
@@ -509,6 +552,23 @@ export const DashboardApp: React.FC = () => {
         onSelect={mediaPicker.onSelect}
         onUploaded={loadWorkspace}
       />
+
+      {/* Responsive Live Website Preview Modal */}
+      {previewState.open && (
+        <LivePreviewModal
+          open={true}
+          initialHash={previewState.hash}
+          onPublish={async () => {
+            const res = await apiRequest<{ ok: boolean; versionNum: number }>('/api/admin/publish', {
+              method: 'POST',
+              body: JSON.stringify({ summary: 'Published portfolio updates from Live Preview' })
+            });
+            await loadWorkspace();
+            notify(`Published snapshot v${res.versionNum} to the live portfolio!`);
+          }}
+          onClose={() => setPreviewState((p) => ({ ...p, open: false }))}
+        />
+      )}
 
       {/* Publish Confirmation Dialog */}
       {publishOpen && (
